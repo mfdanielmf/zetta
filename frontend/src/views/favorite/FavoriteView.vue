@@ -47,18 +47,14 @@ import PaginationLast from '@/components/ui/pagination/PaginationLast.vue'
 import config from '@/config/config'
 import Checkbox from '@/components/ui/checkbox/Checkbox.vue'
 import { useSelectedStore } from '@/stores/selected.store'
-import {
-  useMoveSelectedTrash,
-  useShareMultiple,
-  useToggleFavoriteMultiple,
-} from '@/queries/useMultipleQuery'
+import { useMoveSelectedTrash, useShareMultiple } from '@/queries/useMultipleQuery'
 import Spinner from '@/components/ui/spinner/Spinner.vue'
 import { downloadMultipleService } from '@/services/multiple.services'
 import { useDownloadStore } from '@/stores/download.store'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { useDebounceFn } from '@vueuse/core'
-import type { FavoriteFile, FavoriteFolder, ItemMultipleRequest } from '@/api/types/types'
-import { useGetFavoriteItems } from '@/queries/useFavoritesQuery'
+import type { FavoriteFile, FavoriteFolder } from '@/api/types/types'
+import { useGetFavoriteItems, useToggleFavoriteMultiple } from '@/queries/useFavoritesQuery'
 import esPropietario from '@/utils/esPropietario'
 
 const ArchivoDialog = defineAsyncComponent(() => import('@/components/files/ArchivoDialog.vue'))
@@ -108,13 +104,12 @@ const {
   isSuccess: successShareMultiple,
   isPending: pendingShareMultiple,
 } = useShareMultiple()
-const { mutateAsync: mutateToggleFavorito } = useToggleFavoriteMultiple()
+const { toggleFavorite } = useToggleFavoriteMultiple()
 
 const pagina = ref<number>(1)
 const limite = config.LIMITE_FETCH
 const busqueda = ref<string>('')
 const busquedaDebounced = ref<string>('')
-const loadingFavoritoId = ref<string | null>(null)
 const setBusquedaDebounced = useDebounceFn((value: string) => {
   busquedaDebounced.value = value
   pagina.value = 1
@@ -132,7 +127,7 @@ const { data: dataItems, isLoading: loadingItems } = useGetFavoriteItems(
 )
 
 const noData = computed(() => {
-  if (!dataItems.value || dataItems.value.total < 1) {
+  if (!dataItems.value?.items.length) {
     return true
   }
 
@@ -311,32 +306,6 @@ async function descargarSeleccion() {
     selectedStore.reset()
   }
 }
-
-async function añadirFavorito(item: FavoriteFile | FavoriteFolder) {
-  let idItem = null
-
-  if (item.tipo === 'file') {
-    idItem = item.archivo.id
-  } else {
-    idItem = item.carpeta.id
-  }
-
-  const data: ItemMultipleRequest = [
-    {
-      id: idItem,
-      tipo: item.tipo === 'file' ? 'archivo' : 'carpeta',
-    },
-  ]
-
-  try {
-    loadingFavoritoId.value = idItem
-
-    await mutateToggleFavorito(data)
-  } catch {
-  } finally {
-    loadingFavoritoId.value = null
-  }
-}
 </script>
 
 <template>
@@ -461,8 +430,7 @@ async function añadirFavorito(item: FavoriteFile | FavoriteFolder) {
                 "
               />
 
-              <Spinner v-if="loadingFavoritoId === item.id" />
-              <Star v-else @click.stop="añadirFavorito(item)" :size="20" fill="black" />
+              <Star @click.stop="toggleFavorite(item)" :size="20" fill="black" />
             </div>
           </TableCell>
 
