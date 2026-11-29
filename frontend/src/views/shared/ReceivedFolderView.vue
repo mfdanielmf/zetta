@@ -27,6 +27,7 @@ import {
   PaginationNext,
   PaginationPrevious,
 } from '@/components/ui/pagination'
+import { useToggleFavoriteMultiple } from '@/queries/useFavoritesQuery'
 
 import config from '@/config/config'
 import { useGetFolderItems } from '@/queries/useItemsQuery'
@@ -50,8 +51,6 @@ import Spinner from '@/components/ui/spinner/Spinner.vue'
 import Checkbox from '@/components/ui/checkbox/Checkbox.vue'
 import { useDebounceFn } from '@vueuse/core'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
-import type { FileItem, FolderItem, ItemMultipleRequest } from '@/api/types/types'
-import { useToggleFavoriteMultiple } from '@/queries/useMultipleQuery'
 
 const route = useRoute()
 const router = useRouter()
@@ -78,7 +77,6 @@ const todosSeleccionados = computed(() => {
   )
 })
 
-const loadingFavoritoId = ref<string | null>(null)
 const pagina = ref<number>(1)
 const limite = config.LIMITE_FETCH
 const busqueda = ref<string>('')
@@ -99,7 +97,7 @@ const { data: dataItems, isLoading: loadingItems } = useGetFolderItems(
   limite,
   busquedaDebounced,
 )
-const { mutateAsync: mutateToggleFavorito } = useToggleFavoriteMultiple()
+const { toggleFavorite, favoriteState } = useToggleFavoriteMultiple()
 
 async function descargarArchivo(id: string, nombre: string) {
   await downloadFileService(id, nombre)
@@ -146,24 +144,6 @@ function handleSelectAll(checked: boolean | 'indeterminate') {
     selectedStore.seleccionarTodos(arr)
   } else {
     selectedStore.reset()
-  }
-}
-
-async function añadirFavorito(item: FileItem | FolderItem) {
-  const data: ItemMultipleRequest = [
-    {
-      id: item.id,
-      tipo: item.tipo === 'file' ? 'archivo' : 'carpeta',
-    },
-  ]
-
-  try {
-    loadingFavoritoId.value = item.id
-
-    await mutateToggleFavorito(data)
-  } catch {
-  } finally {
-    loadingFavoritoId.value = null
   }
 }
 </script>
@@ -240,12 +220,10 @@ async function añadirFavorito(item: FileItem | FolderItem) {
                 @update:model-value="() => handleSelection(item.id, item.tipo)"
               />
 
-              <Spinner v-if="loadingFavoritoId === item.id" />
               <Star
-                v-else
-                @click.stop="añadirFavorito(item)"
+                @click.stop="toggleFavorite(item)"
                 :size="20"
-                :fill="item.favorito === true ? 'black' : 'transparent'"
+                :fill="favoriteState(item) ? 'black' : 'transparent'"
               />
             </div>
           </TableCell>
