@@ -21,7 +21,6 @@ from app.services import file_services
 
 file_router = APIRouter()
 
-
 @file_router.get("", response_model=file_schemas.PaginatedFileResponse)
 @limiter.limit(DEFAULT_RATE_LIMIT)
 def get_files(
@@ -58,7 +57,7 @@ def get_files(
 
 @file_router.post("", response_model=file_schemas.FileResponse)
 @limiter.limit(UPLOAD_RATE_LIMIT)
-async def upload_file(
+def upload_file(
     request: Request,
     file_upload: list[UploadFile] = File(...),
     db: Session = Depends(get_db),
@@ -67,7 +66,7 @@ async def upload_file(
     try:
         archivos: list[File] = []
         for file in file_upload:
-            archivo_db: File = await file_services.guardar_archivo(
+            archivo_db: File = file_services.guardar_archivo(
                 file_upload=file, db=db, usuario=usuario
             )
             archivos.append(archivo_db)

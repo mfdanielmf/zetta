@@ -14,6 +14,7 @@ from app.models.user import User
 from app.repositories import file_repo, shared_file_repo
 from app.services import folder_services
 from app.utils.upload_validation import validar_archivo
+from app.services.storage import guardar
 
 UPLOAD_DIR = Path(config.UPLOAD_DIR)
 UPLOAD_DIR.mkdir(exist_ok=True)
@@ -56,12 +57,19 @@ def obtener_archivos_papelera_raiz(usuario: User, db: Session) -> list[File]:
     return file_repo.get_all_files_trash_raiz(id_usuario=usuario.id, db=db)
 
 
-async def guardar_archivo(file_upload: UploadFile, db: Session, usuario: User) -> File:
+def guardar_archivo(file_upload: UploadFile, db: Session, usuario: User) -> File:
     """
-    TamañoExcedidoException, IdYaUsadaException, NombreYaUsadoException,
-    TipoArchivoNoPermitidoException
+    TamañoExcedidoException, NombreYaUsadoException, TipoArchivoNoPermitidoException
     """
     validar_archivo(file_upload)
+
+    tamano = file_upload.size
+
+    if tamano is None or tamano < 0:
+        tamano = 0
+
+    if tamano > TAMAÑO_LIMITE:
+        raise ex.TamañoExcedidoException("Has excedido el tamaño máximo de subida")
 
     nombre_original: str = file_upload.filename
 
@@ -73,53 +81,20 @@ async def guardar_archivo(file_upload: UploadFile, db: Session, usuario: User) -
             f"Ya hay un archivo con el nombre '{nombre_original}'. Cambia el nombre"
         )
 
-    id_archivo: uuid.UUID = uuid.uuid4()
+    id_archivo = uuid.uuid4()
 
-    # Por si se genera un UUID ya usado
-    if file_repo.get_file_by_id(id_archivo=id_archivo, db=db):
-        raise ex.IdYaUsadaException(
-            f"Ya se ha usado la ID {id_archivo}. Vuelve a subir el archivo"
-        )
-
-    extension: str = nombre_original.split(".").pop()  # png, jpg, txt...
-
-    # Crear la carpeta si no existe
-    ruta_usuario = UPLOAD_DIR / str(usuario.id)
-    ruta_usuario.mkdir(parents=True, exist_ok=True)
-
-    file_path = ruta_usuario / f"{id_archivo!s}.{extension}"
-
-    tamaño: int = 0
-
-    # Guardar por chunks
-    with file_path.open("wb") as f:
-        while True:
-            chunk = await file_upload.read(1024 * 1024)
-
-            if not chunk:
-                break
-
-            tamaño += len(chunk)
-
-            if tamaño > TAMAÑO_LIMITE:
-                file_path.unlink(missing_ok=True)
-
-                raise ex.TamañoExcedidoException(
-                    "Has excedido el tamaño máximo de subida"
-                )
-
-            f.write(chunk)
+    ruta_guardado = guardar(file_upload=file_upload, id_archivo=id_archivo, usuario=usuario)
 
     archivo: File = File(
-        id=id_archivo,
-        nombre_original=nombre_original,
-        path=str(file_path),
-        id_usuario=usuario.id,
-        tamaño_bytes=tamaño,
-    )
-
+            id=id_archivo,
+            nombre_original=nombre_original,
+            path=str(ruta_guardado),
+            id_usuario=usuario.id,
+            tamaño_bytes=tamano,
+        )
+    
     archivo_db: File = file_repo.insert_file_db(archivo=archivo, db=db)
-
+    
     return archivo_db
 
 
