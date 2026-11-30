@@ -21,6 +21,7 @@ from app.services import file_services
 
 file_router = APIRouter()
 
+
 @file_router.get("", response_model=file_schemas.PaginatedFileResponse)
 @limiter.limit(DEFAULT_RATE_LIMIT)
 def get_files(
@@ -91,8 +92,6 @@ def upload_file(
         raise HTTPException(413, str(e1))
     except ex.TipoArchivoNoPermitidoException as e2:
         raise HTTPException(415, str(e2))
-    except ex.IdYaUsadaException as e3:
-        raise HTTPException(409, str(e3))
     except ex.NombreYaUsadoException as e4:
         raise HTTPException(409, str(e4))
 

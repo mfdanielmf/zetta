@@ -16,6 +16,7 @@ from app.models.file import File
 from app.models.folder import Folder
 from app.models.user import User
 from app.repositories import file_repo, folder_repo, shared_folder_repo
+from app.services import storage as st
 from app.utils.path_security import sanear_nombre_archivo_zip
 from app.utils.upload_validation import validar_archivo
 
@@ -26,7 +27,7 @@ TAMAÑO_LIMITE = config.TAMANO_LIMITE
 
 def crear_carpeta(nombre: str, usuario: User, db: Session) -> Folder:
     """
-    IdYaUsadaException, NombreYaUsadoException
+    NombreYaUsadoException
     """
     if (
         folder_repo.get_folder_nombre_raiz(
@@ -40,22 +41,12 @@ def crear_carpeta(nombre: str, usuario: User, db: Session) -> Folder:
 
     id_carpeta: uuid.UUID = uuid.uuid4()
 
-    if folder_repo.get_folder_id(id_carpeta=id_carpeta, db=db) is not None:
-        raise ex.IdYaUsadaException(
-            f"Ya se ha usado la ID {id}. Vuelve a subir la carpeta"
-        )
-
-    # Crear el almacén del usuario si no existe
-    ruta_usuario = UPLOAD_DIR / str(usuario.id)
-    ruta_usuario.mkdir(parents=True, exist_ok=True)
-
-    folder_path = ruta_usuario / str(id_carpeta)
-    folder_path.mkdir(parents=True, exist_ok=True)
+    ruta_carpeta = st.crear(id_carpeta=id_carpeta, usuario=usuario)
 
     carpeta: Folder = Folder(
         id=id_carpeta,
         nombre_original=nombre,
-        path=str(folder_path),
+        path=str(ruta_carpeta),
         id_usuario=usuario.id,
     )
     carpeta_db: Folder = folder_repo.add_folder(carpeta=carpeta, db=db)

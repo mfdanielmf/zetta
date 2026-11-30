@@ -13,8 +13,8 @@ from app.models.folder import Folder
 from app.models.user import User
 from app.repositories import file_repo, shared_file_repo
 from app.services import folder_services
+from app.services import storage as st
 from app.utils.upload_validation import validar_archivo
-from app.services.storage import guardar
 
 UPLOAD_DIR = Path(config.UPLOAD_DIR)
 UPLOAD_DIR.mkdir(exist_ok=True)
@@ -83,18 +83,20 @@ def guardar_archivo(file_upload: UploadFile, db: Session, usuario: User) -> File
 
     id_archivo = uuid.uuid4()
 
-    ruta_guardado = guardar(file_upload=file_upload, id_archivo=id_archivo, usuario=usuario)
+    ruta_guardado = st.guardar(
+        file_upload=file_upload, id_archivo=id_archivo, usuario=usuario
+    )
 
     archivo: File = File(
-            id=id_archivo,
-            nombre_original=nombre_original,
-            path=str(ruta_guardado),
-            id_usuario=usuario.id,
-            tamaño_bytes=tamano,
-        )
-    
+        id=id_archivo,
+        nombre_original=nombre_original,
+        path=str(ruta_guardado),
+        id_usuario=usuario.id,
+        tamaño_bytes=tamano,
+    )
+
     archivo_db: File = file_repo.insert_file_db(archivo=archivo, db=db)
-    
+
     return archivo_db
 
 

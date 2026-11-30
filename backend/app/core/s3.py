@@ -1,4 +1,5 @@
 import boto3
+
 from app.config import config
 
 s3 = boto3.client(

@@ -129,42 +129,6 @@ def test_subir_archivo_nombre_usado():
     app.dependency_overrides.clear()
 
 
-def test_subir_archivo_id_usada():
-    app.dependency_overrides[get_current_user] = override_get_current_user
-
-    with patch("app.routes.file_routes.file_services.guardar_archivo") as mock_guardar:
-        mock_guardar.side_effect = IdYaUsadaException(
-            "Ya se ha usado la ID. Vuelve a subir el archivo")
-
-        response = client.post(
-            "/api/files", files=[("file_upload", ("test.txt", io.BytesIO(b"Test"), "text/plain"))]
-        )
-
-    assert response.status_code == 409
-    assert response.json()[
-        "detail"] == "Ya se ha usado la ID. Vuelve a subir el archivo"
-
-    app.dependency_overrides.clear()
-
-
-def test_subir_archivo_id_usada():
-    app.dependency_overrides[get_current_user] = override_get_current_user
-
-    with patch("app.routes.file_routes.file_services.guardar_archivo") as mock_guardar:
-        mock_guardar.side_effect = IdYaUsadaException(
-            "Ya se ha usado la ID. Vuelve a subir el archivo")
-
-        response = client.post(
-            "/api/files", files=[("file_upload", ("test.txt", io.BytesIO(b"Test"), "text/plain"))]
-        )
-
-    assert response.status_code == 409
-    assert response.json()[
-        "detail"] == "Ya se ha usado la ID. Vuelve a subir el archivo"
-
-    app.dependency_overrides.clear()
-
-
 def test_subir_archivo_tamaño_excedido():
     app.dependency_overrides[get_current_user] = override_get_current_user
 

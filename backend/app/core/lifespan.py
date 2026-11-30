@@ -26,7 +26,9 @@ def limpiar_papelera():
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("Inicializando ZETTA")
-    logger.info(f"Entorno={config.ENVIRONMENT}, almacenamiento={config.STORAGE_BACKEND}")
+    logger.info(
+        f"Entorno={config.ENVIRONMENT}, almacenamiento={config.STORAGE_BACKEND}"
+    )
 
     limpiar_papelera()
 
