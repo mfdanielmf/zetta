@@ -364,7 +364,7 @@ def get_files_of_folder(
     "/{id_carpeta}/files", response_model=folder_schemas.UploadFileFolderResponse
 )
 @limiter.limit(UPLOAD_RATE_LIMIT)
-async def upload_file_to_folder(
+def upload_file_to_folder(
     request: Request,
     id_carpeta: UUID,
     file_upload: list[UploadFile] = FileFA(...),
@@ -374,7 +374,7 @@ async def upload_file_to_folder(
     try:
         archivos: list[File] = []
         for file in file_upload:
-            archivo_db: File = await folder_services.guardar_archivo_carpeta(
+            archivo_db: File = folder_services.guardar_archivo_carpeta(
                 id_carpeta=id_carpeta, file_upload=file, db=db, usuario=usuario
             )
             archivos.append(archivo_db)

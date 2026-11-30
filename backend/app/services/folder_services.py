@@ -113,7 +113,7 @@ def obtener_carpetas_papelera_raiz(usuario: User, db: Session) -> list[Folder]:
     return folder_repo.get_all_folders_trash_raiz(id_usuario=usuario.id, db=db)
 
 
-async def guardar_archivo_carpeta(
+def guardar_archivo_carpeta(
     id_carpeta: str, file_upload: UploadFile, db: Session, usuario: User
 ) -> File:
     """
@@ -121,6 +121,14 @@ async def guardar_archivo_carpeta(
     TipoArchivoNoPermitidoException
     """
     validar_archivo(file_upload)
+
+    tamano = file_upload.size
+
+    if tamano is None or tamano < 0:
+        tamano = 0
+
+    if tamano > TAMAÑO_LIMITE:
+        raise ex.TamañoExcedidoException("Has excedido el tamaño máximo de subida")
 
     carpeta: Folder = obtener_carpeta_usuario_id(
         id_carpeta=id_carpeta, usuario=usuario, db=db
@@ -141,37 +149,16 @@ async def guardar_archivo_carpeta(
     id_file: uuid.UUID = uuid.uuid4()
     nombre_original = file_upload.filename
 
-    extension: str = nombre_original.split(".").pop()
-
-    file_path = Path(carpeta.path) / f"{id_file!s}.{extension}"
-    file_path.parent.mkdir(parents=True, exist_ok=True)
-
-    tamaño: int = 0
-
-    with file_path.open("wb") as f:
-        while True:
-            chunk = await file_upload.read(1024 * 1024)
-
-            if not chunk:
-                break
-
-            tamaño += len(chunk)
-
-            if tamaño > TAMAÑO_LIMITE:
-                file_path.unlink(missing_ok=True)
-
-                raise ex.TamañoExcedidoException(
-                    "Has excedido el tamaño máximo de subida"
-                )
-
-            f.write(chunk)
+    file_path = st.guardar_en_carpeta(
+        file_upload=file_upload, id_archivo=id_file, carpeta=carpeta
+    )
 
     archivo: File = File(
         id=id_file,
         nombre_original=nombre_original,
         path=str(file_path),
         id_usuario=usuario.id,
-        tamaño_bytes=tamaño,
+        tamaño_bytes=tamano,
         id_carpeta=id_carpeta,
     )
 
