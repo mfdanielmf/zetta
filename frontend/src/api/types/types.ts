@@ -15,6 +15,7 @@ export type SendFileTrashResponse = components['schemas']['AddFileTrashResponse'
 export type GetFilesTrashResponse = components['schemas']['FileBase'][]
 export type RestoreFileResponse = components['schemas']['RestoreFileResponse']
 export type DeleteFilePermanentResponse = components['schemas']['DeleteFilePermanentResponse']
+export type DescargarArchivoResponse = components['schemas']['DescargarArchivoResponse']
 
 // FOLDERS
 export type CreateFolderResponse = components['schemas']['FolderResponse']

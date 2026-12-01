@@ -87,8 +87,6 @@ def guardar_en_carpeta(
         ruta_carpeta = _extraer_path_s3(path=carpeta.path)
         ruta_archivo = f"{ruta_carpeta}/{id_archivo}.{extension}"
 
-        print(ruta_carpeta, ruta_archivo)
-
         s3.upload_fileobj(Fileobj=archivo, Bucket=BUCKET_NAME, Key=ruta_archivo)
 
         return f"s3://{BUCKET_NAME}/{ruta_archivo}"
