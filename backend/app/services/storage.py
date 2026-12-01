@@ -84,17 +84,33 @@ def guardar_en_carpeta(
 
 
 # CARPETAS
-def crear(id_carpeta: uuid.UUID, usuario: User) -> str:
+def crear(
+    id_carpeta: uuid.UUID, usuario: User, path_carpeta_padre: str | None = None
+) -> str:
+    """
+    Tanto carpeta anidada como carpeta en la raíz
+    """
+
     if STORAGE == "s3":
-        # No hacemos ninguna petición a s3. Ya se crea el directorio en cuanto subamos un archivo
+        # Antes de llegar a esta función obtenemos la carpeta padre si existe, por lo que tenemos acceso al path siempre
+        if path_carpeta_padre:
+            ruta_carpeta = f"{path_carpeta_padre}/{id_carpeta}"
+
+            # La carpeta padre ya tiene s3:// así que la devolvemos tal cual
+            return str(ruta_carpeta)
+
         ruta_carpeta = f"{usuario.id}/{id_carpeta}"
 
         return f"s3://{BUCKET_NAME}/{ruta_carpeta}"
     else:
-        ruta_usuario = UPLOAD_DIR / str(usuario.id)
-        ruta_usuario.mkdir(parents=True, exist_ok=True)
+        if path_carpeta_padre:
+            folder_path = Path(path_carpeta_padre) / str(id_carpeta)
+        else:
+            ruta_usuario = UPLOAD_DIR / str(usuario.id)
+            ruta_usuario.mkdir(parents=True, exist_ok=True)
 
-        folder_path = ruta_usuario / str(id_carpeta)
+            folder_path = ruta_usuario / str(id_carpeta)
+
         folder_path.mkdir(parents=True, exist_ok=True)
 
         return str(folder_path)

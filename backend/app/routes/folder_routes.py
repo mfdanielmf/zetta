@@ -479,8 +479,6 @@ def create_folder_in_folder(
                 fecha_eliminacion=carpeta.fecha_eliminacion,
             ),
         }
-    except ex.IdYaUsadaException as e:
-        raise HTTPException(409, str(e))
     except ex.NombreYaUsadoException as e2:
         raise HTTPException(409, str(e2))
     except ex.CarpetaNoEncontradaException as e3:
