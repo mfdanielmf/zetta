@@ -1,4 +1,3 @@
-import os
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
@@ -152,7 +151,19 @@ def delete_file_permanent(
         raise HTTPException(500, detail=str(e2))
 
 
-@file_router.get("/{id_archivo}", response_class=FileResp)
+@file_router.get(
+    "/{id_archivo}",
+    response_model=file_schemas.DescargarArchivoResponse,
+    responses={
+        200: {
+            "content": {
+                "application/octet-stream": {
+                    "schema": {"type": "string", "format": "binary"}
+                }
+            }
+        }
+    },
+)
 @limiter.limit(FILE_RATE_LIMIT)
 def download_file(
     request: Request,
@@ -161,17 +172,14 @@ def download_file(
     usuario: User = Depends(get_current_user),
 ):
     try:
-        archivo: File = file_services.obtener_archivo_permisos(
+        url_descarga, nombre_original, es_s3 = file_services.descargar_archivo(
             id_archivo=id_archivo, usuario=usuario, db=db
         )
 
-        if not os.path.exists(archivo.path):
-            raise HTTPException(
-                404,
-                detail="No se ha encontrado el archivo en el sistema de almacenamiento",
-            )
+        if es_s3:
+            return {"url": url_descarga, "nombre_original": nombre_original}
 
-        return FileResp(path=archivo.path, filename=archivo.nombre_original)
+        return FileResp(path=url_descarga, filename=nombre_original)
     except ex.ArchivoNoEncontradoException:
         raise HTTPException(
             404, detail=f"No se ha encontrado el archivo con id {id_archivo}"

@@ -1,11 +1,13 @@
+import os
 import uuid
 from pathlib import Path
-from typing import BinaryIO
+from typing import BinaryIO, NamedTuple
 
 from fastapi import UploadFile
 
 from app.config import config
 from app.core.s3 import s3
+from app.models.exceptions import ArchivoNoEncontradoException
 from app.models.folder import Folder
 from app.models.user import User
 
@@ -13,6 +15,24 @@ BUCKET_NAME = config.S3_BUCKET_NAME
 STORAGE = config.STORAGE_BACKEND
 UPLOAD_DIR = Path(config.UPLOAD_DIR)
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+
+
+class DescargaStorage(NamedTuple):
+    url_descarga: str
+    es_s3: bool
+
+
+def _extraer_path_s3(path: str) -> str:
+    """
+    Quita "s3://nombre_bucket" para obtener el path real del item dentro de s3
+    """
+    path_final = path.removeprefix("s3://").split("/", 1)[1]
+
+    return path_final
+
+
+def _es_path_s3(path: str) -> bool:
+    return path.startswith("s3://")
 
 
 # ARCHIVOS
@@ -64,8 +84,7 @@ def guardar_en_carpeta(
     archivo = file_upload.file
 
     if STORAGE == "s3":
-        # Del path de la carpeta tenemos que quitar el prefix de s3 y el nombre del bucket
-        ruta_carpeta = carpeta.path.removeprefix("s3://").split("/", 1)[1]
+        ruta_carpeta = _extraer_path_s3(path=carpeta.path)
         ruta_archivo = f"{ruta_carpeta}/{id_archivo}.{extension}"
 
         print(ruta_carpeta, ruta_archivo)
@@ -81,6 +100,25 @@ def guardar_en_carpeta(
         _guardar_archivo_sync(ruta_archivo, archivo)
 
         return str(ruta_archivo)
+
+
+def descargar_archivo_storage(path_archivo: str) -> DescargaStorage:
+    # En modo s3 generamos url presigned para evitar enviar el archivo desde el back y que lo pida el front directamente
+    if _es_path_s3(path_archivo):
+        ruta_archivo = _extraer_path_s3(path=path_archivo)
+
+        url_descarga = s3.generate_presigned_url(
+            "get_object",
+            Params={"Bucket": BUCKET_NAME, "Key": str(ruta_archivo)},
+            ExpiresIn=900,  # 15 min
+        )
+
+        return DescargaStorage(url_descarga=url_descarga, es_s3=True)
+    else:
+        if not os.path.exists(path_archivo):
+            raise ArchivoNoEncontradoException()
+
+        return DescargaStorage(url_descarga=path_archivo, es_s3=False)
 
 
 # CARPETAS

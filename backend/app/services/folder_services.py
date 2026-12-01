@@ -191,20 +191,11 @@ def crear_carpeta_anidada(
 
     id_carpeta_nueva: uuid.UUID = uuid.uuid4()
 
-    # if folder_repo.get_folder_id(id_carpeta=id_carpeta_nueva, db=db) is not None:
-    #     raise ex.IdYaUsadaException(
-    #         f"Ya se ha usado el ID {id_carpeta_nueva}. Vuelve a crear la carpeta"
-    #     )
-
     folder_path = st.crear(
         id_carpeta=id_carpeta_nueva,
         usuario=usuario,
         path_carpeta_padre=carpeta_padre.path,
     )
-
-    # folder_path = Path(carpeta_padre.path) / str(id_carpeta_nueva)
-
-    # folder_path.mkdir(parents=True, exist_ok=True)
 
     carpeta: Folder = Folder(
         id=id_carpeta_nueva,

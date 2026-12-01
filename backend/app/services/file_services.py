@@ -2,6 +2,7 @@ import os
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import NamedTuple
 
 from fastapi import UploadFile
 from sqlalchemy.orm import Session
@@ -18,7 +19,13 @@ from app.utils.upload_validation import validar_archivo
 
 UPLOAD_DIR = Path(config.UPLOAD_DIR)
 UPLOAD_DIR.mkdir(exist_ok=True)
-TAMAÑO_LIMITE = config.TAMANO_LIMITE  # Lo limito a 1GB de momento
+TAMAÑO_LIMITE = config.TAMANO_LIMITE
+
+
+class DescargaArchivo(NamedTuple):
+    url_descarga: str
+    nombre_original: str
+    es_s3: bool
 
 
 def obtener_archivo_id(id: uuid.UUID, usuario: User, db: Session) -> File:
@@ -98,6 +105,23 @@ def guardar_archivo(file_upload: UploadFile, db: Session, usuario: User) -> File
     archivo_db: File = file_repo.insert_file_db(archivo=archivo, db=db)
 
     return archivo_db
+
+
+def descargar_archivo(
+    id_archivo: uuid.UUID, usuario: User, db: Session
+) -> DescargaArchivo:
+    """
+    ArchivoNoEncontradoException
+    """
+    archivo: File = obtener_archivo_permisos(
+        id_archivo=id_archivo, usuario=usuario, db=db
+    )
+
+    url_descarga, es_s3 = st.descargar_archivo_storage(path_archivo=archivo.path)
+
+    return DescargaArchivo(
+        url_descarga=url_descarga, nombre_original=archivo.nombre_original, es_s3=es_s3
+    )
 
 
 def obtener_archivos_usuario(usuario: User, db: Session) -> list[File]:
