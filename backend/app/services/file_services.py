@@ -1,4 +1,3 @@
-import os
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
@@ -189,13 +188,7 @@ def eliminar_archivo_permanente(id_archivo: uuid.UUID, usuario: User, db: Sessio
         id_archivo=id_archivo, usuario=usuario, db=db
     )
 
-    path: str = archivo.path
-
-    try:
-        if os.path.exists(path):
-            os.remove(path)
-    except Exception:
-        raise ex.EliminarDiscoException("Error al eliminar el archivo del disco")
+    st.eliminar_archivo_storage(archivo=archivo)
 
     file_repo.delete_file(archivo=archivo, db=db)
 

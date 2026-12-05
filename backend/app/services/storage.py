@@ -8,7 +8,8 @@ from fastapi import UploadFile
 
 from app.config import config
 from app.core.s3 import s3
-from app.models.exceptions import ArchivoNoEncontradoException
+from app.models.exceptions import ArchivoNoEncontradoException, EliminarDiscoException
+from app.models.file import File
 from app.models.folder import Folder
 from app.models.user import User
 
@@ -101,7 +102,29 @@ def guardar_en_carpeta(
         return str(ruta_archivo)
 
 
+def eliminar_archivo_storage(archivo: File) -> None:
+    """
+    EliminarDiscoException
+    """
+    path: str = archivo.path
+
+    try:
+        if _es_path_s3(path):
+            key = _extraer_path_s3(path)
+
+            s3.delete_object(Bucket=BUCKET_NAME, Key=key)
+        else:
+            if os.path.exists(path):
+                os.remove(path)
+
+    except Exception:
+        raise EliminarDiscoException("Error al eliminar el archivo del almacenamiento")
+
+
 def descargar_archivo_storage(path_archivo: str) -> DescargaStorage:
+    """
+    ArchivoNoEncontradoException
+    """
     # En modo s3 generamos url presigned para evitar enviar el archivo desde el back y que lo pida el front directamente
     if _es_path_s3(path_archivo):
         ruta_archivo = _extraer_path_s3(path=path_archivo)
