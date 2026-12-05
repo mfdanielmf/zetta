@@ -18,6 +18,7 @@ def limpiar_papelera():
         eliminar_data_papelera(db)
         logger.info("Papelera limpiada correctamente")
     except Exception as ex:
+        db.rollback()
         logger.error(f"Error al limpiar papelera: {ex}")
     finally:
         db.close()
