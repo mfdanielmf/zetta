@@ -26,13 +26,15 @@ class DescargaStorage(NamedTuple):
     es_s3: bool
 
 
-def _extraer_path_s3(path: str) -> str:
-    """
-    Quita "s3://nombre_bucket" para obtener el path real del item dentro de s3
-    """
-    path_final = path.removeprefix("s3://").split("/", 1)[1]
+class PathS3(NamedTuple):
+    bucket_name: str
+    key: str
 
-    return path_final
+
+def _extraer_path_s3(path: str) -> PathS3:
+    bucket, key = path.removeprefix("s3://").split("/", 1)
+
+    return PathS3(bucket_name=bucket, key=key)
 
 
 def _es_path_s3(path: str) -> bool:
@@ -88,7 +90,7 @@ def guardar_en_carpeta(
     archivo = file_upload.file
 
     if STORAGE == "s3":
-        ruta_carpeta = _extraer_path_s3(path=carpeta.path)
+        _, ruta_carpeta = _extraer_path_s3(carpeta.path)
         ruta_archivo = f"{ruta_carpeta}/{id_archivo}.{extension}"
 
         s3.upload_fileobj(Fileobj=archivo, Bucket=BUCKET_NAME, Key=ruta_archivo)
@@ -112,7 +114,7 @@ def eliminar_archivo_storage(archivo: File) -> None:
 
     try:
         if _es_path_s3(path):
-            key = _extraer_path_s3(path)
+            _, key = _extraer_path_s3(path)
 
             s3.delete_object(Bucket=BUCKET_NAME, Key=key)
         else:
@@ -129,12 +131,12 @@ def descargar_archivo_storage(path_archivo: str) -> DescargaStorage:
     """
     # En modo s3 generamos url presigned para evitar enviar el archivo desde el back y que lo pida el front directamente
     if _es_path_s3(path_archivo):
-        ruta_archivo = _extraer_path_s3(path=path_archivo)
+        bucket, key = _extraer_path_s3(path_archivo)
 
         url_descarga = s3.generate_presigned_url(
             "get_object",
-            Params={"Bucket": BUCKET_NAME, "Key": str(ruta_archivo)},
-            ExpiresIn=900,  # 15 min
+            Params={"Bucket": bucket, "Key": key},
+            ExpiresIn=120,  # 2 min
         )
 
         return DescargaStorage(url_descarga=url_descarga, es_s3=True)
@@ -182,8 +184,8 @@ def descargar_item_s3(path_item: str, destino: Path) -> Path:
     """
     Copia archivo de s3 a un archivo temporal del back para añadirlo a zip
     """
-    key = _extraer_path_s3(path_item)
-    response = s3.get_object(Bucket=BUCKET_NAME, Key=key)
+    bucket, key = _extraer_path_s3(path_item)
+    response = s3.get_object(Bucket=bucket, Key=key)
 
     archivo = response["Body"]
 
@@ -203,7 +205,7 @@ def eliminar_carpeta_storage(carpeta: Folder):
     path: str = carpeta.path
 
     if _es_path_s3(path):
-        path_s3 = _extraer_path_s3(carpeta.path)
+        _, path_s3 = _extraer_path_s3(path)
 
         try:
             # Borramos los objetos del prefijo en lotes de hasta 1000 para evitar huérfanos.
