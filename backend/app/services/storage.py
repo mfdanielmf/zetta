@@ -9,7 +9,6 @@ from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import UploadFile
 
 from app.config import config
-from app.core.s3 import s3
 from app.models.exceptions import ArchivoNoEncontradoException, EliminarDiscoException
 from app.models.file import File
 from app.models.folder import Folder
@@ -29,6 +28,12 @@ class DescargaStorage(NamedTuple):
 class PathS3(NamedTuple):
     bucket_name: str
     key: str
+
+
+def _obtener_cliente_s3():
+    from app.core.s3 import s3
+
+    return s3
 
 
 def _extraer_path_s3(path: str) -> PathS3:
@@ -68,7 +73,9 @@ def guardar(file_upload: UploadFile, id_archivo: uuid.UUID, usuario: User) -> st
     if STORAGE == "s3":
         ruta_guardado = f"{usuario.id}/{id_archivo}.{extension}"
 
-        s3.upload_fileobj(Fileobj=archivo, Bucket=BUCKET_NAME, Key=ruta_guardado)
+        _obtener_cliente_s3().upload_fileobj(
+            Fileobj=archivo, Bucket=BUCKET_NAME, Key=ruta_guardado
+        )
 
         return f"s3://{BUCKET_NAME}/{ruta_guardado}"
     else:
@@ -93,7 +100,9 @@ def guardar_en_carpeta(
         _, ruta_carpeta = _extraer_path_s3(carpeta.path)
         ruta_archivo = f"{ruta_carpeta}/{id_archivo}.{extension}"
 
-        s3.upload_fileobj(Fileobj=archivo, Bucket=BUCKET_NAME, Key=ruta_archivo)
+        _obtener_cliente_s3().upload_fileobj(
+            Fileobj=archivo, Bucket=BUCKET_NAME, Key=ruta_archivo
+        )
 
         return f"s3://{BUCKET_NAME}/{ruta_archivo}"
 
@@ -116,7 +125,7 @@ def eliminar_archivo_storage(archivo: File) -> None:
         if _es_path_s3(path):
             _, key = _extraer_path_s3(path)
 
-            s3.delete_object(Bucket=BUCKET_NAME, Key=key)
+            _obtener_cliente_s3().delete_object(Bucket=BUCKET_NAME, Key=key)
         else:
             if os.path.exists(path):
                 os.remove(path)
@@ -133,7 +142,7 @@ def descargar_archivo_storage(path_archivo: str) -> DescargaStorage:
     if _es_path_s3(path_archivo):
         bucket, key = _extraer_path_s3(path_archivo)
 
-        url_descarga = s3.generate_presigned_url(
+        url_descarga = _obtener_cliente_s3().generate_presigned_url(
             "get_object",
             Params={"Bucket": bucket, "Key": key},
             ExpiresIn=120,  # 2 min
@@ -185,7 +194,7 @@ def descargar_item_s3(path_item: str, destino: Path) -> Path:
     Copia archivo de s3 a un archivo temporal del back para añadirlo a zip
     """
     bucket, key = _extraer_path_s3(path_item)
-    response = s3.get_object(Bucket=bucket, Key=key)
+    response = _obtener_cliente_s3().get_object(Bucket=bucket, Key=key)
 
     archivo = response["Body"]
 
@@ -208,6 +217,7 @@ def eliminar_carpeta_storage(carpeta: Folder):
         _, path_s3 = _extraer_path_s3(path)
 
         try:
+            s3 = _obtener_cliente_s3()
             # Borramos los objetos del prefijo en lotes de hasta 1000 para evitar huérfanos.
             while True:
                 response = s3.list_objects_v2(Bucket=BUCKET_NAME, Prefix=path_s3 + "/")
