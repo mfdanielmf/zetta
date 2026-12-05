@@ -1,6 +1,7 @@
 import os
 import uuid
 from pathlib import Path
+from shutil import copyfileobj
 from typing import BinaryIO, NamedTuple
 
 from fastapi import UploadFile
@@ -150,3 +151,21 @@ def crear(
         folder_path.mkdir(parents=True, exist_ok=True)
 
         return str(folder_path)
+
+
+def descargar_item_s3(path_item: str, destino: Path) -> Path:
+    """
+    Copia archivo de s3 a un archivo temporal del back para añadirlo a zip
+    """
+    key = _extraer_path_s3(path_item)
+    response = s3.get_object(Bucket=BUCKET_NAME, Key=key)
+
+    archivo = response["Body"]
+
+    try:
+        with destino.open("wb") as destinowb:
+            copyfileobj(archivo, destinowb, length=1024 * 1024)
+    finally:
+        archivo.close()
+
+    return destino

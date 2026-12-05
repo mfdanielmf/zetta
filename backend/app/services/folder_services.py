@@ -3,7 +3,9 @@ import shutil
 import tempfile
 import uuid
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
+from itertools import batched
 from pathlib import Path
 
 from fastapi import UploadFile
@@ -417,16 +419,23 @@ def añadir_carpeta_a_zip(
     # Crear carpeta aunque esté vacía
     zipf.writestr(path_actual, "")
 
+    # (path, arcname)
+    archivos_s3: list[tuple[str, str]] = []
+
     # Añadimos los archivos que tenga la carpeta al zip
     for archivo in carpeta.archivos:
         if archivo.fecha_eliminacion is None:
-            if os.path.exists(archivo.path):
-                nombre_archivo_seguro = sanear_nombre_archivo_zip(
-                    archivo.nombre_original
-                )
-                zipf.write(
-                    archivo.path, arcname=f"{path_actual}{nombre_archivo_seguro}"
-                )
+            nombre_archivo_seguro = sanear_nombre_archivo_zip(archivo.nombre_original)
+
+            arcname = f"{path_actual}{nombre_archivo_seguro}"
+
+            if archivo.path.startswith("s3://"):
+                archivos_s3.append((archivo.path, arcname))
+
+            elif os.path.exists(archivo.path):
+                zipf.write(archivo.path, arcname=arcname)
+
+    _añadir_archivos_s3_zip(zipf, archivos_s3)
 
     # Añadimos las carpetas anidadas
     for carpeta_anidada in carpeta.carpetas:
@@ -434,6 +443,34 @@ def añadir_carpeta_a_zip(
             añadir_carpeta_a_zip(
                 zipf=zipf, carpeta=carpeta_anidada, path_base=path_actual
             )
+
+
+def _añadir_archivos_s3_zip(
+    zipf: zipfile.ZipFile, archivos: list[tuple[str, str]]
+) -> None:
+    if not archivos:
+        return
+
+    with (
+        tempfile.TemporaryDirectory() as tmpdir,
+        ThreadPoolExecutor(max_workers=4) as executor,
+    ):
+        # Procesamos en lotes de 4 en 4, porque en s3 no se puede descargar
+        # todo el contenido de una carpeta en 1 petición
+        for lote in batched(archivos, 4):
+            tareas = []
+
+            for path, arcname in lote:
+                destino = Path(tmpdir) / uuid.uuid4().hex
+
+                tarea = executor.submit(st.descargar_item_s3, path, destino)
+                tareas.append((tarea, arcname))
+
+            for tarea, arcname in tareas:
+                temporal = tarea.result()
+
+                zipf.write(temporal, arcname=arcname)
+                temporal.unlink()
 
 
 def obtener_carpetas_usuario_raiz_paginadas(
