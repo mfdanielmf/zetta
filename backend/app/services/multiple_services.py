@@ -1,5 +1,4 @@
 import os
-import shutil
 import tempfile
 import zipfile
 from datetime import UTC, datetime
@@ -29,6 +28,7 @@ from app.services import (
     folder_services,
     shared_file_services,
     shared_folder_services,
+    storage,
     user_services,
 )
 from app.utils.path_security import sanear_nombre_archivo_zip
@@ -120,9 +120,7 @@ def eliminar_multiples_items_permanente(
 
                 nombre_item = archivo.nombre_original or "desconocido"
 
-                if os.path.exists(archivo.path):
-                    os.remove(archivo.path)
-
+                storage.eliminar_archivo_storage(archivo=archivo)
                 multiple_repo.delete_file(archivo=archivo, db=db)
 
             else:
@@ -132,9 +130,7 @@ def eliminar_multiples_items_permanente(
 
                 nombre_item = carpeta.nombre_original or "desconocida"
 
-                if os.path.exists(carpeta.path):
-                    shutil.rmtree(carpeta.path)
-
+                storage.eliminar_carpeta_storage(carpeta=carpeta)
                 multiple_repo.delete_folder(carpeta=carpeta, db=db)
 
         except Exception as e1:
