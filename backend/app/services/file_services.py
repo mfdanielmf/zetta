@@ -18,7 +18,6 @@ from app.utils.upload_validation import validar_archivo
 
 UPLOAD_DIR = Path(config.UPLOAD_DIR)
 UPLOAD_DIR.mkdir(exist_ok=True)
-TAMAÑO_LIMITE = config.TAMANO_LIMITE
 
 
 class DescargaArchivo(NamedTuple):
@@ -67,15 +66,7 @@ def guardar_archivo(file_upload: UploadFile, db: Session, usuario: User) -> File
     """
     TamañoExcedidoException, NombreYaUsadoException, TipoArchivoNoPermitidoException
     """
-    validar_archivo(file_upload)
-
-    tamano = file_upload.size
-
-    if tamano is None or tamano < 0:
-        tamano = 0
-
-    if tamano > TAMAÑO_LIMITE:
-        raise ex.TamañoExcedidoException("Has excedido el tamaño máximo de subida")
+    tamano = validar_archivo(file_upload)
 
     nombre_original: str = file_upload.filename
 

@@ -23,7 +23,6 @@ from app.utils.upload_validation import validar_archivo
 
 UPLOAD_DIR = Path(config.UPLOAD_DIR)
 UPLOAD_DIR.mkdir(exist_ok=True)
-TAMAÑO_LIMITE = config.TAMANO_LIMITE
 
 
 def crear_carpeta(nombre: str, usuario: User, db: Session) -> Folder:
@@ -121,15 +120,7 @@ def guardar_archivo_carpeta(
     TamañoExcedidoException, CarpetaNoEncontradaException, NombreYaUsadoException,
     TipoArchivoNoPermitidoException
     """
-    validar_archivo(file_upload)
-
-    tamano = file_upload.size
-
-    if tamano is None or tamano < 0:
-        tamano = 0
-
-    if tamano > TAMAÑO_LIMITE:
-        raise ex.TamañoExcedidoException("Has excedido el tamaño máximo de subida")
+    tamano = validar_archivo(file_upload)
 
     carpeta: Folder = obtener_carpeta_usuario_id(
         id_carpeta=id_carpeta, usuario=usuario, db=db
