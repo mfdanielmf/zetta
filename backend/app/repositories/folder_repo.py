@@ -266,22 +266,8 @@ def get_folders_inside_folder_sorted(
         .exists()
     )
 
-    query = (
-        db.query(Folder, exists_favorito.label("favorito"))
-        .outerjoin(CarpetaCompartida)
-        .filter(
-            Folder.id_carpeta == id_carpeta,
-            Folder.fecha_eliminacion == None,
-            or_(
-                Folder.id_usuario == id_usuario,
-                CarpetaCompartida.id_receptor == id_usuario,
-                Folder.id_carpeta.in_(
-                    db.query(CarpetaCompartida.id_carpeta).filter(
-                        CarpetaCompartida.id_receptor == id_usuario
-                    )
-                ),
-            ),
-        )
+    query = db.query(Folder, exists_favorito.label("favorito")).filter(
+        Folder.id_carpeta == id_carpeta, Folder.fecha_eliminacion == None
     )
 
     if busqueda:

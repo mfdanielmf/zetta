@@ -235,22 +235,8 @@ def get_all_files_in_folder_sorted(
         .exists()
     )
 
-    query = (
-        db.query(File, exists_favorito.label("favorito"))
-        .outerjoin(ArchivoCompartido, ArchivoCompartido.id_archivo == File.id)
-        .filter(
-            File.id_carpeta == id_carpeta,
-            File.fecha_eliminacion == None,
-            or_(
-                File.id_usuario == id_usuario,
-                ArchivoCompartido.id_receptor == id_usuario,
-                File.id_carpeta.in_(
-                    db.query(CarpetaCompartida.id_carpeta).filter(
-                        CarpetaCompartida.id_receptor == id_usuario
-                    )
-                ),
-            ),
-        )
+    query = db.query(File, exists_favorito.label("favorito")).filter(
+        File.id_carpeta == id_carpeta, File.fecha_eliminacion == None
     )
 
     if busqueda:
