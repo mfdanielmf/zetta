@@ -279,17 +279,20 @@ def descargar_multiples_items(
 
     try:
         with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zipf:
+            archivos_s3: list[tuple[str, str]] = []
+
             for item in items:
                 if item.tipo == "archivo":
                     archivo: File = file_services.obtener_archivo_permisos(
                         id_archivo=item.id, usuario=usuario, db=db
                     )
 
-                    if os.path.exists(archivo.path):
-                        zipf.write(
-                            archivo.path,
-                            arcname=sanear_nombre_archivo_zip(archivo.nombre_original),
-                        )
+                    arcname = sanear_nombre_archivo_zip(archivo.nombre_original)
+
+                    if archivo.path.startswith("s3://"):
+                        archivos_s3.append((archivo.path, arcname))
+                    elif os.path.exists(archivo.path):
+                        zipf.write(archivo.path, arcname=arcname)
 
                 else:
                     carpeta: Folder = folder_services.obtener_carpeta_usuario_permisos(
@@ -299,6 +302,8 @@ def descargar_multiples_items(
                     folder_services.añadir_carpeta_a_zip(
                         zipf=zipf, carpeta=carpeta, path_base=""
                     )
+
+            folder_services.añadir_archivos_s3_zip(zipf, archivos_s3)
 
     except Exception:
         if os.path.exists(zip_path):

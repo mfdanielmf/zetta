@@ -435,7 +435,7 @@ def añadir_carpeta_a_zip(
             elif os.path.exists(archivo.path):
                 zipf.write(archivo.path, arcname=arcname)
 
-    _añadir_archivos_s3_zip(zipf, archivos_s3)
+    añadir_archivos_s3_zip(zipf, archivos_s3)
 
     # Añadimos las carpetas anidadas
     for carpeta_anidada in carpeta.carpetas:
@@ -445,7 +445,7 @@ def añadir_carpeta_a_zip(
             )
 
 
-def _añadir_archivos_s3_zip(
+def añadir_archivos_s3_zip(
     zipf: zipfile.ZipFile, archivos: list[tuple[str, str]]
 ) -> None:
     if not archivos:
