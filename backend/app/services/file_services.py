@@ -199,7 +199,7 @@ def obtener_archivo_permisos(id_archivo: uuid.UUID, usuario: User, db: Session) 
     """
     archivo: File | None = file_repo.get_file_by_id(id_archivo=id_archivo, db=db)
 
-    if not archivo:
+    if archivo is None or archivo.fecha_eliminacion is not None:
         raise ex.ArchivoNoEncontradoException(
             f"No se ha encontrado el archivo con id {id_archivo}"
         )
