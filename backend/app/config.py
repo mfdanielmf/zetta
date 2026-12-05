@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -36,8 +37,18 @@ class Config(BaseSettings):
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = Field(60)
 
-    # SUBIDAS
+    # ALMACENAMIENTO
+    STORAGE_BACKEND: Literal["local", "s3"] = "local"
     UPLOAD_DIR: str = "/tmp/uploads"
+
+    # AWS S3
+    S3_BUCKET_NAME: str | None = None
+    S3_ENDPOINT_URL: str | None = None
+    AWS_ACCESS_KEY_ID: str | None = None
+    AWS_SECRET_ACCESS_KEY: str | None = None
+    AWS_REGION: str = "auto"
+
+    # SUBIDAS
     TAMANO_LIMITE: int = 1000 * 1024 * 1024  # 1GB
     ALLOWED_EXTENSIONS: list[str] = Field(
         default=[

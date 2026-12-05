@@ -1,9 +1,10 @@
 import os
-import shutil
 import tempfile
 import uuid
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
+from itertools import batched
 from pathlib import Path
 
 from fastapi import UploadFile
@@ -16,6 +17,7 @@ from app.models.file import File
 from app.models.folder import Folder
 from app.models.user import User
 from app.repositories import file_repo, folder_repo, shared_folder_repo
+from app.services import storage as st
 from app.utils.path_security import sanear_nombre_archivo_zip
 from app.utils.upload_validation import validar_archivo
 
@@ -26,7 +28,7 @@ TAMAÑO_LIMITE = config.TAMANO_LIMITE
 
 def crear_carpeta(nombre: str, usuario: User, db: Session) -> Folder:
     """
-    IdYaUsadaException, NombreYaUsadoException
+    NombreYaUsadoException
     """
     if (
         folder_repo.get_folder_nombre_raiz(
@@ -40,22 +42,12 @@ def crear_carpeta(nombre: str, usuario: User, db: Session) -> Folder:
 
     id_carpeta: uuid.UUID = uuid.uuid4()
 
-    if folder_repo.get_folder_id(id_carpeta=id_carpeta, db=db) is not None:
-        raise ex.IdYaUsadaException(
-            f"Ya se ha usado la ID {id}. Vuelve a subir la carpeta"
-        )
-
-    # Crear el almacén del usuario si no existe
-    ruta_usuario = UPLOAD_DIR / str(usuario.id)
-    ruta_usuario.mkdir(parents=True, exist_ok=True)
-
-    folder_path = ruta_usuario / str(id_carpeta)
-    folder_path.mkdir(parents=True, exist_ok=True)
+    ruta_carpeta = st.crear(id_carpeta=id_carpeta, usuario=usuario)
 
     carpeta: Folder = Folder(
         id=id_carpeta,
         nombre_original=nombre,
-        path=str(folder_path),
+        path=str(ruta_carpeta),
         id_usuario=usuario.id,
     )
     carpeta_db: Folder = folder_repo.add_folder(carpeta=carpeta, db=db)
@@ -122,7 +114,7 @@ def obtener_carpetas_papelera_raiz(usuario: User, db: Session) -> list[Folder]:
     return folder_repo.get_all_folders_trash_raiz(id_usuario=usuario.id, db=db)
 
 
-async def guardar_archivo_carpeta(
+def guardar_archivo_carpeta(
     id_carpeta: str, file_upload: UploadFile, db: Session, usuario: User
 ) -> File:
     """
@@ -130,6 +122,14 @@ async def guardar_archivo_carpeta(
     TipoArchivoNoPermitidoException
     """
     validar_archivo(file_upload)
+
+    tamano = file_upload.size
+
+    if tamano is None or tamano < 0:
+        tamano = 0
+
+    if tamano > TAMAÑO_LIMITE:
+        raise ex.TamañoExcedidoException("Has excedido el tamaño máximo de subida")
 
     carpeta: Folder = obtener_carpeta_usuario_id(
         id_carpeta=id_carpeta, usuario=usuario, db=db
@@ -150,37 +150,16 @@ async def guardar_archivo_carpeta(
     id_file: uuid.UUID = uuid.uuid4()
     nombre_original = file_upload.filename
 
-    extension: str = nombre_original.split(".").pop()
-
-    file_path = Path(carpeta.path) / f"{id_file!s}.{extension}"
-    file_path.parent.mkdir(parents=True, exist_ok=True)
-
-    tamaño: int = 0
-
-    with file_path.open("wb") as f:
-        while True:
-            chunk = await file_upload.read(1024 * 1024)
-
-            if not chunk:
-                break
-
-            tamaño += len(chunk)
-
-            if tamaño > TAMAÑO_LIMITE:
-                file_path.unlink(missing_ok=True)
-
-                raise ex.TamañoExcedidoException(
-                    "Has excedido el tamaño máximo de subida"
-                )
-
-            f.write(chunk)
+    file_path = st.guardar_en_carpeta(
+        file_upload=file_upload, id_archivo=id_file, carpeta=carpeta
+    )
 
     archivo: File = File(
         id=id_file,
         nombre_original=nombre_original,
         path=str(file_path),
         id_usuario=usuario.id,
-        tamaño_bytes=tamaño,
+        tamaño_bytes=tamano,
         id_carpeta=id_carpeta,
     )
 
@@ -193,7 +172,7 @@ def crear_carpeta_anidada(
     id_carpeta_padre: str, nombre: str, usuario: User, db: Session
 ) -> Folder:
     """
-    CarpetaNoEncontradaException, NombreYaUsadoException, IdYaUsadaException
+    CarpetaNoEncontradaException, NombreYaUsadoException
     """
     carpeta_padre: Folder | None = folder_repo.get_folder_id_user(
         id=id_carpeta_padre, usuario=usuario, db=db
@@ -213,14 +192,11 @@ def crear_carpeta_anidada(
 
     id_carpeta_nueva: uuid.UUID = uuid.uuid4()
 
-    if folder_repo.get_folder_id(id_carpeta=id_carpeta_nueva, db=db) is not None:
-        raise ex.IdYaUsadaException(
-            f"Ya se ha usado el ID {id_carpeta_nueva}. Vuelve a crear la carpeta"
-        )
-
-    folder_path = Path(carpeta_padre.path) / str(id_carpeta_nueva)
-
-    folder_path.mkdir(parents=True, exist_ok=True)
+    folder_path = st.crear(
+        id_carpeta=id_carpeta_nueva,
+        usuario=usuario,
+        path_carpeta_padre=carpeta_padre.path,
+    )
 
     carpeta: Folder = Folder(
         id=id_carpeta_nueva,
@@ -310,19 +286,13 @@ def obtener_carpetas_carpeta_papelera(
 
 def eliminar_carpeta_permanente(id_carpeta: uuid.UUID, usuario: User, db: Session):
     """
-    CarpetaNoEncontradaException
+    CarpetaNoEncontradaException, EliminarDiscoException
     """
     carpeta: Folder = obtener_carpeta_papelera(
         id_carpeta=id_carpeta, usuario=usuario, db=db
     )
 
-    path: str = carpeta.path
-
-    try:
-        if os.path.exists(path):
-            shutil.rmtree(path=path)
-    except Exception:
-        raise ex.EliminarDiscoException("Error al eliminar la carpeta del disco")
+    st.eliminar_carpeta_storage(carpeta=carpeta)
 
     folder_repo.delete_folder(carpeta=carpeta, db=db)
 
@@ -442,16 +412,23 @@ def añadir_carpeta_a_zip(
     # Crear carpeta aunque esté vacía
     zipf.writestr(path_actual, "")
 
+    # (path, arcname)
+    archivos_s3: list[tuple[str, str]] = []
+
     # Añadimos los archivos que tenga la carpeta al zip
     for archivo in carpeta.archivos:
         if archivo.fecha_eliminacion is None:
-            if os.path.exists(archivo.path):
-                nombre_archivo_seguro = sanear_nombre_archivo_zip(
-                    archivo.nombre_original
-                )
-                zipf.write(
-                    archivo.path, arcname=f"{path_actual}{nombre_archivo_seguro}"
-                )
+            nombre_archivo_seguro = sanear_nombre_archivo_zip(archivo.nombre_original)
+
+            arcname = f"{path_actual}{nombre_archivo_seguro}"
+
+            if archivo.path.startswith("s3://"):
+                archivos_s3.append((archivo.path, arcname))
+
+            elif os.path.exists(archivo.path):
+                zipf.write(archivo.path, arcname=arcname)
+
+    añadir_archivos_s3_zip(zipf, archivos_s3)
 
     # Añadimos las carpetas anidadas
     for carpeta_anidada in carpeta.carpetas:
@@ -459,6 +436,34 @@ def añadir_carpeta_a_zip(
             añadir_carpeta_a_zip(
                 zipf=zipf, carpeta=carpeta_anidada, path_base=path_actual
             )
+
+
+def añadir_archivos_s3_zip(
+    zipf: zipfile.ZipFile, archivos: list[tuple[str, str]]
+) -> None:
+    if not archivos:
+        return
+
+    with (
+        tempfile.TemporaryDirectory() as tmpdir,
+        ThreadPoolExecutor(max_workers=4) as executor,
+    ):
+        # Procesamos en lotes de 4 en 4, porque en s3 no se puede descargar
+        # todo el contenido de una carpeta en 1 petición
+        for lote in batched(archivos, 4):
+            tareas = []
+
+            for path, arcname in lote:
+                destino = Path(tmpdir) / uuid.uuid4().hex
+
+                tarea = executor.submit(st.descargar_item_s3, path, destino)
+                tareas.append((tarea, arcname))
+
+            for tarea, arcname in tareas:
+                temporal = tarea.result()
+
+                zipf.write(temporal, arcname=arcname)
+                temporal.unlink()
 
 
 def obtener_carpetas_usuario_raiz_paginadas(

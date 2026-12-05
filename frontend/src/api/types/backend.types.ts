@@ -682,6 +682,13 @@ export interface components {
        */
       msg: string
     }
+    /** DescargarArchivoResponse */
+    DescargarArchivoResponse: {
+      /** Url */
+      url: string
+      /** Nombre Original */
+      nombre_original: string
+    }
     /** ErrorItemMultiple */
     ErrorItemMultiple: {
       /**
@@ -1454,7 +1461,10 @@ export interface operations {
         headers: {
           [name: string]: unknown
         }
-        content?: never
+        content: {
+          'application/json': components['schemas']['DescargarArchivoResponse']
+          'application/octet-stream': string
+        }
       }
       /** @description Validation Error */
       422: {

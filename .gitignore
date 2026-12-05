@@ -2,5 +2,7 @@ node_modules/
 dist/
 .env
 .env.*
+!/backend/.env.dev.s3.example
+!/backend/.env.prod.s3.example
 .DS_Store
 *.log

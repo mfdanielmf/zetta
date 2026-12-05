@@ -9,6 +9,7 @@ from app.main import app
 from app.middleware.auth_middleware import get_current_user
 from app.models.exceptions import ArchivoNoEncontradoException
 from app.models.file import File
+from app.services.file_services import DescargaArchivo
 from tests.util import override_get_current_user
 
 client = TestClient(app=app)
@@ -77,3 +78,23 @@ def test_descargar_archivo_existente():
 
     app.dependency_overrides.clear()
     os.remove("uploads/testing.txt")
+
+
+def test_descargar_archivo_s3_devuelve_json():
+    app.dependency_overrides[get_current_user] = override_get_current_user
+
+    id_archivo = uuid.uuid4()
+    url = "https://bucket.example.com/archivo.txt?X-Amz-Signature=firma"
+    nombre_original = "informe.txt"
+
+    with patch("app.routes.file_routes.file_services.descargar_archivo") as mock_descargar:
+        mock_descargar.return_value = DescargaArchivo(
+            url_descarga=url, nombre_original=nombre_original, es_s3=True
+        )
+
+        response = client.get(f"/api/files/{id_archivo}")
+
+    assert response.status_code == 200
+    assert response.json() == {"url": url, "nombre_original": nombre_original}
+    
+    app.dependency_overrides.clear()

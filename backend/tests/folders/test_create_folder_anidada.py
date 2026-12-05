@@ -51,26 +51,6 @@ def test_crear_carpeta_success():
     app.dependency_overrides.clear()
 
 
-def test_carpeta_id_usada():
-    usuario = override_get_current_user()
-    app.dependency_overrides[get_current_user] = lambda: usuario
-
-    id_test = uuid.uuid4()
-
-    with patch("app.routes.folder_routes.folder_services.crear_carpeta_anidada") as mock_crear:
-        mock_crear.side_effect = IdYaUsadaException(
-            f"Ya se ha usado el ID {id_test}. Vuelve a subir la carpeta")
-
-        response = client.post(
-            f"/api/folders/{id_test}/folders", json={"nombre_carpeta": "test"})
-
-    assert response.status_code == 409
-    assert response.json()[
-        "detail"] == f"Ya se ha usado el ID {id_test}. Vuelve a subir la carpeta"
-
-    app.dependency_overrides.clear()
-
-
 def test_carpeta_nombre_usado():
     usuario = override_get_current_user()
     app.dependency_overrides[get_current_user] = lambda: usuario

@@ -40,3 +40,8 @@ class PaginatedFileResponse(BaseModel):
     total: int
     pagina: int
     limite: int
+
+
+class DescargarArchivoResponse(BaseModel):
+    url: str
+    nombre_original: str
