@@ -1,9 +1,11 @@
 import os
+import shutil
 import uuid
 from pathlib import Path
 from shutil import copyfileobj
 from typing import BinaryIO, NamedTuple
 
+from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import UploadFile
 
 from app.config import config
@@ -192,3 +194,46 @@ def descargar_item_s3(path_item: str, destino: Path) -> Path:
         archivo.close()
 
     return destino
+
+
+def eliminar_carpeta_storage(carpeta: Folder):
+    """
+    EliminarDiscoException
+    """
+    path: str = carpeta.path
+
+    if _es_path_s3(path):
+        path_s3 = _extraer_path_s3(carpeta.path)
+
+        try:
+            # Borramos los objetos del prefijo en lotes de hasta 1000 para evitar huérfanos.
+            while True:
+                response = s3.list_objects_v2(Bucket=BUCKET_NAME, Prefix=path_s3 + "/")
+
+                items = []
+
+                for item in response.get("Contents", []):
+                    items.append({"Key": item["Key"]})
+
+                if not items:
+                    return
+
+                resultado = s3.delete_objects(
+                    Bucket=BUCKET_NAME, Delete={"Objects": items, "Quiet": True}
+                )
+
+                if resultado.get("Errors"):
+                    raise EliminarDiscoException(
+                        "Error al eliminar la carpeta del almacenamiento"
+                    )
+        except (BotoCoreError, ClientError) as e1:
+            raise EliminarDiscoException(str(e1))
+
+    else:
+        try:
+            if os.path.exists(path):
+                shutil.rmtree(path=path)
+        except Exception:
+            raise EliminarDiscoException(
+                "Error al eliminar la carpeta del almacenamiento"
+            )

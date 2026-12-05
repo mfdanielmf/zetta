@@ -1,5 +1,4 @@
 import os
-import shutil
 import tempfile
 import uuid
 import zipfile
@@ -287,19 +286,13 @@ def obtener_carpetas_carpeta_papelera(
 
 def eliminar_carpeta_permanente(id_carpeta: uuid.UUID, usuario: User, db: Session):
     """
-    CarpetaNoEncontradaException
+    CarpetaNoEncontradaException, EliminarDiscoException
     """
     carpeta: Folder = obtener_carpeta_papelera(
         id_carpeta=id_carpeta, usuario=usuario, db=db
     )
 
-    path: str = carpeta.path
-
-    try:
-        if os.path.exists(path):
-            shutil.rmtree(path=path)
-    except Exception:
-        raise ex.EliminarDiscoException("Error al eliminar la carpeta del disco")
+    st.eliminar_carpeta_storage(carpeta=carpeta)
 
     folder_repo.delete_folder(carpeta=carpeta, db=db)
 
