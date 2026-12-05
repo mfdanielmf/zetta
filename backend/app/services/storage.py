@@ -96,15 +96,15 @@ def guardar_en_carpeta(
     extension = nombre_original.split(".").pop()
     archivo = file_upload.file
 
-    if STORAGE == "s3":
-        _, ruta_carpeta = _extraer_path_s3(carpeta.path)
+    if _es_path_s3(carpeta.path):
+        bucket, ruta_carpeta = _extraer_path_s3(carpeta.path)
         ruta_archivo = f"{ruta_carpeta}/{id_archivo}.{extension}"
 
         _obtener_cliente_s3().upload_fileobj(
-            Fileobj=archivo, Bucket=BUCKET_NAME, Key=ruta_archivo
+            Fileobj=archivo, Bucket=bucket, Key=ruta_archivo
         )
 
-        return f"s3://{BUCKET_NAME}/{ruta_archivo}"
+        return f"s3://{bucket}/{ruta_archivo}"
 
     else:
         ruta_archivo = Path(carpeta.path) / f"{id_archivo}.{extension}"
@@ -123,9 +123,9 @@ def eliminar_archivo_storage(archivo: File) -> None:
 
     try:
         if _es_path_s3(path):
-            _, key = _extraer_path_s3(path)
+            bucket, key = _extraer_path_s3(path)
 
-            _obtener_cliente_s3().delete_object(Bucket=BUCKET_NAME, Key=key)
+            _obtener_cliente_s3().delete_object(Bucket=bucket, Key=key)
         else:
             if os.path.exists(path):
                 os.remove(path)
@@ -164,29 +164,21 @@ def crear(
     Tanto carpeta anidada como carpeta en la raíz
     """
 
-    if STORAGE == "s3":
-        # Antes de llegar a esta función obtenemos la carpeta padre si existe, por lo que tenemos acceso al path siempre
-        if path_carpeta_padre:
-            ruta_carpeta = f"{path_carpeta_padre}/{id_carpeta}"
+    if path_carpeta_padre is not None:
+        if _es_path_s3(path_carpeta_padre):
+            return f"{path_carpeta_padre}/{id_carpeta}"
 
-            # La carpeta padre ya tiene s3:// así que la devolvemos tal cual
-            return str(ruta_carpeta)
-
-        ruta_carpeta = f"{usuario.id}/{id_carpeta}"
-
-        return f"s3://{BUCKET_NAME}/{ruta_carpeta}"
+        ruta_padre = Path(path_carpeta_padre)
     else:
-        if path_carpeta_padre:
-            folder_path = Path(path_carpeta_padre) / str(id_carpeta)
-        else:
-            ruta_usuario = UPLOAD_DIR / str(usuario.id)
-            ruta_usuario.mkdir(parents=True, exist_ok=True)
+        if STORAGE == "s3":
+            return f"s3://{BUCKET_NAME}/{usuario.id}/{id_carpeta}"
 
-            folder_path = ruta_usuario / str(id_carpeta)
+        ruta_padre = UPLOAD_DIR / str(usuario.id)
 
-        folder_path.mkdir(parents=True, exist_ok=True)
+    folder_path = ruta_padre / str(id_carpeta)
+    folder_path.mkdir(parents=True, exist_ok=True)
 
-        return str(folder_path)
+    return str(folder_path)
 
 
 def descargar_item_s3(path_item: str, destino: Path) -> Path:
@@ -214,13 +206,13 @@ def eliminar_carpeta_storage(carpeta: Folder):
     path: str = carpeta.path
 
     if _es_path_s3(path):
-        _, path_s3 = _extraer_path_s3(path)
+        bucket, path_s3 = _extraer_path_s3(path)
 
         try:
             s3 = _obtener_cliente_s3()
             # Borramos los objetos del prefijo en lotes de hasta 1000 para evitar huérfanos.
             while True:
-                response = s3.list_objects_v2(Bucket=BUCKET_NAME, Prefix=path_s3 + "/")
+                response = s3.list_objects_v2(Bucket=bucket, Prefix=path_s3 + "/")
 
                 items = []
 
@@ -231,7 +223,7 @@ def eliminar_carpeta_storage(carpeta: Folder):
                     return
 
                 resultado = s3.delete_objects(
-                    Bucket=BUCKET_NAME, Delete={"Objects": items, "Quiet": True}
+                    Bucket=bucket, Delete={"Objects": items, "Quiet": True}
                 )
 
                 if resultado.get("Errors"):
