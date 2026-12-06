@@ -8,9 +8,9 @@ Dockerfile
 .dockerignore
 
 # Python
-__pycache__/
-*.py[cod]
-*$py.class
+**/__pycache__/
+**/*.py[cod]
+**/*$py.class
 *.so
 .Python
 
@@ -60,10 +60,10 @@ temp/
 logs/
 
 # Environment / secrets
-.env
-.env.*
-*.pem
-*.key
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
 
 # Docs
 README.md

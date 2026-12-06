@@ -20,6 +20,7 @@ import {
   PaginationNext,
   PaginationPrevious,
 } from '@/components/ui/pagination'
+import { useToggleFavoriteMultiple } from '@/queries/useFavoritesQuery'
 
 import {
   Table,
@@ -61,11 +62,7 @@ import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import { useSelectedStore } from '@/stores/selected.store'
-import {
-  useMoveSelectedTrash,
-  useShareMultiple,
-  useToggleFavoriteMultiple,
-} from '@/queries/useMultipleQuery'
+import { useMoveSelectedTrash, useShareMultiple } from '@/queries/useMultipleQuery'
 import Checkbox from '@/components/ui/checkbox/Checkbox.vue'
 import Spinner from '@/components/ui/spinner/Spinner.vue'
 import { useDownloadStore } from '@/stores/download.store'
@@ -137,9 +134,8 @@ const {
   isSuccess: successPapeleraSelected,
   isPending: pendingPapeleraSelected,
 } = useMoveSelectedTrash()
-const { mutateAsync: mutateToggleFavorito } = useToggleFavoriteMultiple()
+const { toggleFavorite, favoriteState } = useToggleFavoriteMultiple()
 
-const loadingFavoritoId = ref<string | null>(null)
 const pagina = ref<number>(1)
 const limite = config.LIMITE_FETCH
 const busqueda = ref<string>('')
@@ -320,24 +316,6 @@ async function mandarItemPapelera(idItem: string, tipo: 'file' | 'folder') {
     await mutatePapeleraSelected(data)
   } catch {}
 }
-
-async function añadirFavorito(idItem: string, tipo: 'file' | 'folder') {
-  const data: ItemMultipleRequest = [
-    {
-      id: idItem,
-      tipo: tipo === 'file' ? 'archivo' : 'carpeta',
-    },
-  ]
-
-  try {
-    loadingFavoritoId.value = idItem
-
-    await mutateToggleFavorito(data)
-  } catch {
-  } finally {
-    loadingFavoritoId.value = null
-  }
-}
 </script>
 
 <template>
@@ -482,12 +460,10 @@ async function añadirFavorito(idItem: string, tipo: 'file' | 'folder') {
                 @update:model-value="() => handleSelection(item.id, item.tipo)"
               />
 
-              <Spinner v-if="loadingFavoritoId === item.id" />
               <Star
-                v-else
-                @click.stop="añadirFavorito(item.id, item.tipo)"
+                @click.stop="toggleFavorite(item)"
                 :size="20"
-                :fill="item.favorito === true ? 'black' : 'transparent'"
+                :fill="favoriteState(item) ? 'black' : 'transparent'"
               />
             </div>
           </TableCell>

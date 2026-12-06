@@ -1,4 +1,3 @@
-import os
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
@@ -58,7 +57,7 @@ def get_files(
 
 @file_router.post("", response_model=file_schemas.FileResponse)
 @limiter.limit(UPLOAD_RATE_LIMIT)
-async def upload_file(
+def upload_file(
     request: Request,
     file_upload: list[UploadFile] = File(...),
     db: Session = Depends(get_db),
@@ -67,7 +66,7 @@ async def upload_file(
     try:
         archivos: list[File] = []
         for file in file_upload:
-            archivo_db: File = await file_services.guardar_archivo(
+            archivo_db: File = file_services.guardar_archivo(
                 file_upload=file, db=db, usuario=usuario
             )
             archivos.append(archivo_db)
@@ -92,8 +91,6 @@ async def upload_file(
         raise HTTPException(413, str(e1))
     except ex.TipoArchivoNoPermitidoException as e2:
         raise HTTPException(415, str(e2))
-    except ex.IdYaUsadaException as e3:
-        raise HTTPException(409, str(e3))
     except ex.NombreYaUsadoException as e4:
         raise HTTPException(409, str(e4))
 
@@ -154,7 +151,19 @@ def delete_file_permanent(
         raise HTTPException(500, detail=str(e2))
 
 
-@file_router.get("/{id_archivo}", response_class=FileResp)
+@file_router.get(
+    "/{id_archivo}",
+    response_model=file_schemas.DescargarArchivoResponse,
+    responses={
+        200: {
+            "content": {
+                "application/octet-stream": {
+                    "schema": {"type": "string", "format": "binary"}
+                }
+            }
+        }
+    },
+)
 @limiter.limit(FILE_RATE_LIMIT)
 def download_file(
     request: Request,
@@ -163,17 +172,14 @@ def download_file(
     usuario: User = Depends(get_current_user),
 ):
     try:
-        archivo: File = file_services.obtener_archivo_permisos(
+        url_descarga, nombre_original, es_s3 = file_services.descargar_archivo(
             id_archivo=id_archivo, usuario=usuario, db=db
         )
 
-        if not os.path.exists(archivo.path):
-            raise HTTPException(
-                404,
-                detail="No se ha encontrado el archivo en el sistema de almacenamiento",
-            )
+        if es_s3:
+            return {"url": url_descarga, "nombre_original": nombre_original}
 
-        return FileResp(path=archivo.path, filename=archivo.nombre_original)
+        return FileResp(path=url_descarga, filename=nombre_original)
     except ex.ArchivoNoEncontradoException:
         raise HTTPException(
             404, detail=f"No se ha encontrado el archivo con id {id_archivo}"

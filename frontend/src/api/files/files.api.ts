@@ -1,3 +1,4 @@
+import axios from 'axios'
 import { useUploadStore } from '@/stores/upload.store'
 import api from '../axios.config'
 import type {
@@ -36,33 +37,37 @@ export default {
       throw e
     }
   },
-  async descargarArchivo(id: string, nombre: string) {
+  descargarArchivo(id: string, nombre: string) {
     const downloadStore = useDownloadStore()
     downloadStore.reset()
     downloadStore.estado = 'preparando'
     downloadStore.nombreDescarga = nombre
 
-    try {
-      const res = await api().get(URL + `/${id}`, {
-        responseType: 'blob',
-        onDownloadProgress: ({ loaded, total }) => {
-          if (downloadStore.estado !== 'descargando') {
-            downloadStore.estado = 'descargando'
-          }
+    return api().get<Blob>(`${URL}/${id}`, {
+      responseType: 'blob',
+      onDownloadProgress: ({ loaded, total, event }) => {
+        const xhr = event?.target as XMLHttpRequest | null | undefined
 
-          downloadStore.setPorcentaje(loaded, total ?? 0)
-        },
-      })
+        const tipoContenido = xhr?.getResponseHeader('Content-Disposition')
 
-      downloadStore.estado = 'completado'
-      downloadStore.porcentaje = 100
+        if (!tipoContenido?.toLowerCase().startsWith('attachment')) return
 
-      return res
-    } catch (e: unknown) {
-      downloadStore.estado = 'error'
+        downloadStore.estado = 'descargando'
+        downloadStore.setPorcentaje(loaded, total ?? 0)
+      },
+    })
+  },
+  descargarDesdeS3(url: string) {
+    const downloadStore = useDownloadStore()
 
-      throw e
-    }
+    // No usamos nuestro cliente custom para no enviar el token de sesion a s3 porque rechaza la conexión
+    return axios.get<Blob>(url, {
+      responseType: 'blob',
+      onDownloadProgress: ({ loaded, total }) => {
+        downloadStore.estado = 'descargando'
+        downloadStore.setPorcentaje(loaded, total ?? 0)
+      },
+    })
   },
   mandarArchivoPapelera(idArchivo: string) {
     return api().delete<SendFileTrashResponse>(URL + `/${idArchivo}`)

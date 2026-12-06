@@ -1,4 +1,6 @@
 import filesApi from '@/api/files/files.api'
+import type { DescargarArchivoResponse } from '@/api/types/types'
+import { useDownloadStore } from '@/stores/download.store'
 import axios from 'axios'
 import { toast } from 'vue-sonner'
 
@@ -38,30 +40,44 @@ export async function insertarFilesService(data: FormData) {
   return req.data
 }
 
+function guardarDescarga(blob: Blob, nombre: string) {
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+
+  link.href = url
+  link.download = nombre
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+
+  URL.revokeObjectURL(url)
+}
+
 export async function downloadFileService(id: string, nombre: string) {
+  const downloadStore = useDownloadStore()
+
   try {
     const req = await filesApi.descargarArchivo(id, nombre)
+    const disposition = req.headers['content-disposition']
 
-    const contentType =
-      typeof req.headers['content-type'] === 'string'
-        ? req.headers['content-type']
-        : 'application/octet-stream'
+    const esArchivo = disposition?.toLowerCase().startsWith('attachment')
 
-    const blob = new Blob([req.data], {
-      type: contentType,
-    })
+    // Si nos devuelve un archivo el back (usa guardado local) lo descargamos directamente
+    // si no, tenemos que hacer la peticion a la url a s3 con la url presigned del json
+    if (esArchivo) {
+      guardarDescarga(req.data, nombre)
+    } else {
+      const texto = await req.data.text()
+      const dataJson: DescargarArchivoResponse = await JSON.parse(texto)
 
-    const url = window.URL.createObjectURL(blob)
+      const descarga = await filesApi.descargarDesdeS3(dataJson.url)
+      guardarDescarga(descarga.data, dataJson.nombre_original)
+    }
 
-    const link = document.createElement('a')
-    link.href = url
-    link.setAttribute('download', nombre)
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-
-    window.URL.revokeObjectURL(url)
+    downloadStore.porcentaje = 100
+    downloadStore.estado = 'completado'
   } catch {
+    downloadStore.estado = 'error'
     toast.error('Ha ocurrido un error al descargar los archivos')
   }
 }

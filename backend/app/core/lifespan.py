@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from apscheduler.triggers.interval import IntervalTrigger
 from fastapi import FastAPI
 
+from app.config import config
 from app.core.logging_config import logger
 from app.core.scheduler import scheduler
 from app.database.db import SessionLocal
@@ -17,6 +18,7 @@ def limpiar_papelera():
         eliminar_data_papelera(db)
         logger.info("Papelera limpiada correctamente")
     except Exception as ex:
+        db.rollback()
         logger.error(f"Error al limpiar papelera: {ex}")
     finally:
         db.close()
@@ -25,6 +27,9 @@ def limpiar_papelera():
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("Inicializando ZETTA")
+    logger.info(
+        f"Entorno={config.ENVIRONMENT}, almacenamiento={config.STORAGE_BACKEND}"
+    )
 
     limpiar_papelera()
 

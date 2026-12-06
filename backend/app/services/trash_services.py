@@ -1,54 +1,76 @@
-import os
-import shutil
 from datetime import UTC, datetime, timedelta
+from uuid import UUID
 
 from sqlalchemy.orm import Session
 
 from app.config import config
-from app.models.exceptions import EliminarDiscoException
-from app.models.file import File
 from app.models.folder import Folder
-from app.repositories import file_repo, folder_repo, trash_repo
+from app.repositories import multiple_repo, trash_repo
+from app.services import storage
 
 
-def _get_limit_papelera() -> datetime:
+def _get_limite_papelera() -> datetime:
     return datetime.now(UTC) - timedelta(days=config.DIAS_PAPELERA)
 
 
-def eliminar_data_papelera(db: Session):
+def _tiene_padre_caducado(
+    carpeta_padre: Folder | None, ids_caducados: list[UUID]
+) -> bool:
+    while carpeta_padre is not None:
+        if carpeta_padre.id in ids_caducados:
+            return True
+
+        carpeta_padre = carpeta_padre.carpeta
+
+    return False
+
+
+def eliminar_data_papelera(db: Session) -> None:
     """
     EliminarDiscoException
     """
-    limite_papelera: datetime = _get_limit_papelera()
+    limite_papelera = _get_limite_papelera()
 
-    try:
-        # Borrar carpetas disco
-        carpetas_eliminar: list[Folder] = trash_repo.get_folders_trash_delete(
-            db=db, limite_papelera=limite_papelera
-        )
+    carpetas = trash_repo.get_folders_trash_delete(
+        db=db, limite_papelera=limite_papelera
+    )
+    archivos = trash_repo.get_files_trash_delete(db=db, limite_papelera=limite_papelera)
 
-        for carpeta in carpetas_eliminar:
-            path: str = carpeta.path
+    ids_caducados: list[UUID] = []
 
-            if os.path.exists(path):
-                shutil.rmtree(path=path)
+    for carpeta in carpetas:
+        ids_caducados.append(carpeta.id)
 
-        # Borrar archivos disco
-        archivos_eliminar: list[File] = trash_repo.get_files_trash_delete(
-            db=db, limite_papelera=limite_papelera
-        )
+    # El borrado de una carpeta abarca su árbol tanto en storage como en la base de datos.
 
-        for archivo in archivos_eliminar:
-            path: str = archivo.path
+    carpetas_eliminar = []
 
-            if os.path.exists(path):
-                os.remove(path)
-    except Exception:
-        raise EliminarDiscoException("Error al eliminar datos del disco")
+    for carpeta in carpetas:
+        if not _tiene_padre_caducado(
+            carpeta_padre=carpeta.carpeta, ids_caducados=ids_caducados
+        ):
+            carpetas_eliminar.append(carpeta)
 
-    # Borrar de db si todo va bien
-    for carpeta_db in carpetas_eliminar:
-        folder_repo.delete_folder(carpeta=carpeta_db, db=db)
+    archivos_eliminar = []
 
-    for archivo_db in archivos_eliminar:
-        file_repo.delete_file(archivo=archivo_db, db=db)
+    for archivo in archivos:
+        if not _tiene_padre_caducado(
+            carpeta_padre=archivo.carpeta, ids_caducados=ids_caducados
+        ):
+            archivos_eliminar.append(archivo)
+
+    # Eliminamos de disco / s3
+    for carpeta in carpetas_eliminar:
+        storage.eliminar_carpeta_storage(carpeta=carpeta)
+
+    for archivo in archivos_eliminar:
+        storage.eliminar_archivo_storage(archivo=archivo)
+
+    # Eliminamos de la base de datos cuando estén borrados
+    for carpeta in carpetas_eliminar:
+        multiple_repo.delete_folder(carpeta=carpeta, db=db)
+
+    for archivo in archivos_eliminar:
+        multiple_repo.delete_file(archivo=archivo, db=db)
+
+    db.commit()

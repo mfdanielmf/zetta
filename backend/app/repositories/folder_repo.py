@@ -64,16 +64,8 @@ def get_folder_name_anidada(
     )
 
 
-def get_folder_id(id_carpeta: str, db: Session) -> Folder | None:
+def get_folder_id(id_carpeta: uuid.UUID, db: Session) -> Folder | None:
     return db.query(Folder).filter_by(id=id_carpeta).first()
-
-
-def get_folder_id_no_trash(id_carpeta: str, db: Session) -> Folder | None:
-    return (
-        db.query(Folder)
-        .filter(Folder.id == id_carpeta, Folder.fecha_eliminacion == None)
-        .first()
-    )
 
 
 def get_folders_user_raiz(id_usuario: uuid.UUID, db: Session) -> list[Folder]:
@@ -266,22 +258,8 @@ def get_folders_inside_folder_sorted(
         .exists()
     )
 
-    query = (
-        db.query(Folder, exists_favorito.label("favorito"))
-        .outerjoin(CarpetaCompartida)
-        .filter(
-            Folder.id_carpeta == id_carpeta,
-            Folder.fecha_eliminacion == None,
-            or_(
-                Folder.id_usuario == id_usuario,
-                CarpetaCompartida.id_receptor == id_usuario,
-                Folder.id_carpeta.in_(
-                    db.query(CarpetaCompartida.id_carpeta).filter(
-                        CarpetaCompartida.id_receptor == id_usuario
-                    )
-                ),
-            ),
-        )
+    query = db.query(Folder, exists_favorito.label("favorito")).filter(
+        Folder.id_carpeta == id_carpeta, Folder.fecha_eliminacion == None
     )
 
     if busqueda:

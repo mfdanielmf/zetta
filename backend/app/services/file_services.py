@@ -1,7 +1,7 @@
-import os
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import NamedTuple
 
 from fastapi import UploadFile
 from sqlalchemy.orm import Session
@@ -13,11 +13,17 @@ from app.models.folder import Folder
 from app.models.user import User
 from app.repositories import file_repo, shared_file_repo
 from app.services import folder_services
+from app.services import storage as st
 from app.utils.upload_validation import validar_archivo
 
 UPLOAD_DIR = Path(config.UPLOAD_DIR)
 UPLOAD_DIR.mkdir(exist_ok=True)
-TAMAÑO_LIMITE = config.TAMANO_LIMITE  # Lo limito a 1GB de momento
+
+
+class DescargaArchivo(NamedTuple):
+    url_descarga: str
+    nombre_original: str
+    es_s3: bool
 
 
 def obtener_archivo_id(id: uuid.UUID, usuario: User, db: Session) -> File:
@@ -56,12 +62,11 @@ def obtener_archivos_papelera_raiz(usuario: User, db: Session) -> list[File]:
     return file_repo.get_all_files_trash_raiz(id_usuario=usuario.id, db=db)
 
 
-async def guardar_archivo(file_upload: UploadFile, db: Session, usuario: User) -> File:
+def guardar_archivo(file_upload: UploadFile, db: Session, usuario: User) -> File:
     """
-    TamañoExcedidoException, IdYaUsadaException, NombreYaUsadoException,
-    TipoArchivoNoPermitidoException
+    TamañoExcedidoException, NombreYaUsadoException, TipoArchivoNoPermitidoException
     """
-    validar_archivo(file_upload)
+    tamano = validar_archivo(file_upload)
 
     nombre_original: str = file_upload.filename
 
@@ -73,54 +78,40 @@ async def guardar_archivo(file_upload: UploadFile, db: Session, usuario: User) -
             f"Ya hay un archivo con el nombre '{nombre_original}'. Cambia el nombre"
         )
 
-    id_archivo: uuid.UUID = uuid.uuid4()
+    id_archivo = uuid.uuid4()
 
-    # Por si se genera un UUID ya usado
-    if file_repo.get_file_by_id(id_archivo=id_archivo, db=db):
-        raise ex.IdYaUsadaException(
-            f"Ya se ha usado la ID {id_archivo}. Vuelve a subir el archivo"
-        )
-
-    extension: str = nombre_original.split(".").pop()  # png, jpg, txt...
-
-    # Crear la carpeta si no existe
-    ruta_usuario = UPLOAD_DIR / str(usuario.id)
-    ruta_usuario.mkdir(parents=True, exist_ok=True)
-
-    file_path = ruta_usuario / f"{id_archivo!s}.{extension}"
-
-    tamaño: int = 0
-
-    # Guardar por chunks
-    with file_path.open("wb") as f:
-        while True:
-            chunk = await file_upload.read(1024 * 1024)
-
-            if not chunk:
-                break
-
-            tamaño += len(chunk)
-
-            if tamaño > TAMAÑO_LIMITE:
-                file_path.unlink(missing_ok=True)
-
-                raise ex.TamañoExcedidoException(
-                    "Has excedido el tamaño máximo de subida"
-                )
-
-            f.write(chunk)
+    ruta_guardado = st.guardar(
+        file_upload=file_upload, id_archivo=id_archivo, usuario=usuario
+    )
 
     archivo: File = File(
         id=id_archivo,
         nombre_original=nombre_original,
-        path=str(file_path),
+        path=str(ruta_guardado),
         id_usuario=usuario.id,
-        tamaño_bytes=tamaño,
+        tamaño_bytes=tamano,
     )
 
     archivo_db: File = file_repo.insert_file_db(archivo=archivo, db=db)
 
     return archivo_db
+
+
+def descargar_archivo(
+    id_archivo: uuid.UUID, usuario: User, db: Session
+) -> DescargaArchivo:
+    """
+    ArchivoNoEncontradoException
+    """
+    archivo: File = obtener_archivo_permisos(
+        id_archivo=id_archivo, usuario=usuario, db=db
+    )
+
+    url_descarga, es_s3 = st.descargar_archivo_storage(path_archivo=archivo.path)
+
+    return DescargaArchivo(
+        url_descarga=url_descarga, nombre_original=archivo.nombre_original, es_s3=es_s3
+    )
 
 
 def obtener_archivos_usuario(usuario: User, db: Session) -> list[File]:
@@ -188,13 +179,7 @@ def eliminar_archivo_permanente(id_archivo: uuid.UUID, usuario: User, db: Sessio
         id_archivo=id_archivo, usuario=usuario, db=db
     )
 
-    path: str = archivo.path
-
-    try:
-        if os.path.exists(path):
-            os.remove(path)
-    except Exception:
-        raise ex.EliminarDiscoException("Error al eliminar el archivo del disco")
+    st.eliminar_archivo_storage(archivo=archivo)
 
     file_repo.delete_file(archivo=archivo, db=db)
 
@@ -205,7 +190,7 @@ def obtener_archivo_permisos(id_archivo: uuid.UUID, usuario: User, db: Session) 
     """
     archivo: File | None = file_repo.get_file_by_id(id_archivo=id_archivo, db=db)
 
-    if not archivo:
+    if archivo is None or archivo.fecha_eliminacion is not None:
         raise ex.ArchivoNoEncontradoException(
             f"No se ha encontrado el archivo con id {id_archivo}"
         )
