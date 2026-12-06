@@ -64,16 +64,8 @@ def get_folder_name_anidada(
     )
 
 
-def get_folder_id(id_carpeta: str, db: Session) -> Folder | None:
+def get_folder_id(id_carpeta: uuid.UUID, db: Session) -> Folder | None:
     return db.query(Folder).filter_by(id=id_carpeta).first()
-
-
-def get_folder_id_no_trash(id_carpeta: str, db: Session) -> Folder | None:
-    return (
-        db.query(Folder)
-        .filter(Folder.id == id_carpeta, Folder.fecha_eliminacion == None)
-        .first()
-    )
 
 
 def get_folders_user_raiz(id_usuario: uuid.UUID, db: Session) -> list[Folder]:
