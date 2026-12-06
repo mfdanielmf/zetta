@@ -289,14 +289,14 @@ def eliminar_carpeta_permanente(id_carpeta: uuid.UUID, usuario: User, db: Sessio
 
 
 def obtener_carpeta_usuario_permisos(
-    id_carpeta: str, usuario: User, db: Session
+    id_carpeta: uuid.UUID, usuario: User, db: Session
 ) -> Folder:
     """
     CarpetaNoEncontradaException
     """
     carpeta: Folder | None = folder_repo.get_folder_id(id_carpeta=id_carpeta, db=db)
 
-    if not carpeta:
+    if carpeta is None or carpeta.fecha_eliminacion is not None:
         raise ex.CarpetaNoEncontradaException(
             f"No se ha encontrado la carpeta con id {id_carpeta}"
         )
@@ -305,51 +305,9 @@ def obtener_carpeta_usuario_permisos(
     if carpeta.id_usuario == usuario.id:
         return carpeta
 
-    carpeta_actual: Folder = carpeta
+    carpeta_actual: Folder | None = carpeta
 
-    # Si la carpeta está anidada, buscamos si algún padre está compartido
-    while carpeta_actual:
-        if shared_folder_repo.get_shared_folder(
-            id_carpeta=carpeta_actual.id, id_receptor=usuario.id, db=db
-        ):
-            return carpeta
-
-        # Raíz
-        if not carpeta_actual.id_carpeta:
-            break
-
-        carpeta_actual = folder_repo.get_folder_id(
-            id_carpeta=carpeta_actual.id_carpeta, db=db
-        )
-
-    raise ex.CarpetaNoEncontradaException(
-        f"No se ha encontrado la carpeta con id {id_carpeta}"
-    )
-
-
-def obtener_carpeta_usuario_permisos_no_papelera(
-    id_carpeta: str, usuario: User, db: Session
-) -> Folder:
-    """
-    CarpetaNoEncontradaException
-    """
-    carpeta: Folder | None = folder_repo.get_folder_id_no_trash(
-        id_carpeta=id_carpeta, db=db
-    )
-
-    if not carpeta:
-        raise ex.CarpetaNoEncontradaException(
-            f"No se ha encontrado la carpeta con id {id_carpeta}"
-        )
-
-    # Devolvemos la carpeta si el usuario es el propietario o la carpeta está compartida con él
-    if carpeta.id_usuario == usuario.id:
-        return carpeta
-
-    carpeta_actual: Folder = carpeta
-
-    # Si la carpeta está anidada, buscamos si algún padre está compartido
-    while carpeta_actual:
+    while carpeta_actual is not None and carpeta_actual.fecha_eliminacion is None:
         if shared_folder_repo.get_shared_folder(
             id_carpeta=carpeta_actual.id, id_receptor=usuario.id, db=db
         ):
@@ -374,7 +332,7 @@ def descargar_carpeta(
     """
     CarpetaNoEncontradaException
     """
-    carpeta: Folder = obtener_carpeta_usuario_permisos_no_papelera(
+    carpeta: Folder = obtener_carpeta_usuario_permisos(
         id_carpeta=id_carpeta, usuario=usuario, db=db
     )
 
