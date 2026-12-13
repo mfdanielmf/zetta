@@ -1,7 +1,7 @@
 # Zetta Drive
 
 Sistema de almacenamiento y gestión de archivos en la nube inspirado en Google Drive.  
-Zetta permite subir archivos, organizarlos en carpetas o descargar archivos y carpetas comprimidas en ZIP. Dispone de una papelera totalmente funcional que elimina items definitivamente después de 30 días, además de la posibilidad de compartir archivos y carpetas con otros usuarios.
+Zetta permite subir archivos, organizarlos en carpetas o descargar archivos y carpetas comprimidas en ZIP. Los archivos se guardan en el disco del servidor o en un bucket compatible con S3. Dispone de una papelera totalmente funcional que elimina items definitivamente después de 30 días, además de la posibilidad de compartir archivos y carpetas con otros usuarios.
 
 **URL Demo:** [https://zetta-drive.netlify.app/](https://zetta-drive.netlify.app/)  
 **URL Desarrollo:** [https://develop--zetta-drive.netlify.app/](https://develop--zetta-drive.netlify.app/)
@@ -74,14 +74,16 @@ Zetta permite subir archivos, organizarlos en carpetas o descargar archivos y ca
 ### Autenticación y Autorización
 
 - Registro de usuarios con validación de email y nombre de usuario
-- Autenticación basada en JWT
-- Hash seguro de contraseñas
+- Autenticación basada en JWT (PyJWT)
+- Hash de contraseñas con Argon2
 - Gestión de sesiones basada en tokens con expiración configurable (predeterminada: 60 minutos)
 
 ### Gestión de Archivos
 
-- Subida múltiple de archivos tanto dentro como fuera de carpetas
-- Progeso de descarga y subida en tiempo real
+- Subida múltiple de archivos tanto dentro como fuera de carpetas, con validación de extensión y tamaño
+- Progreso de descarga y subida en tiempo real
+- Almacenamiento local o en un bucket compatible con S3 (`STORAGE_BACKEND`). En S3 la descarga usa una URL prefirmada de corta duración para que el navegador pida el archivo al bucket
+- Los elementos ya guardados siguen siendo accesibles si se cambia de almacenamiento local a S3 o al revés: cada archivo usa la ruta con la que se guardó
 - Organización jerárquica de carpetas con anidamiento ilimitado
 - Navegación y exploración de archivos y carpetas con paginación
 - Seguimiento de fecha de creación, tamaño de archivo, propietario...
@@ -98,7 +100,8 @@ Zetta permite subir archivos, organizarlos en carpetas o descargar archivos y ca
 
 ### Favoritos
 
-- Añadir archivos y carpetas a favoritos
+- Añadir archivos y carpetas a favoritos, también desde el detalle de una carpeta recibida
+- Marcar o quitar favoritos de forma optimista
 - Visualizar contenido destacado
 
 ### Características de Seguridad
@@ -127,16 +130,16 @@ El backend se encuentra en `backend/` y sigue una arquitectura por capas:
 - `app/services`: implementa la lógica de negocio
 - `app/repositories`: encapsula las operaciones de acceso a datos sobre la base de datos
 - `app/middleware`: incluye validadores de JWT y paginación
-- `app/core`: contiene limitador de peticiones, lifespan y configuración de logging
+- `app/core`: contiene el cliente S3, el limitador de peticiones, el lifespan y la configuración de logging
 
 Además, el backend incluye los recursos de despliegue y operación:
 
 - `docker-compose.dev.yml` y `docker-compose.prod.yml`: definición de los servicios Docker
 - `Dockerfile.dev` y `Dockerfile`: imágenes para desarrollo y producción
 - `entrypoint.sh`: script de arranque para la imagen de producción.
-- `requirements.txt` y `requirements-dev.txt`: dependencias de Python
+- `pyproject.toml` y `uv.lock`: dependencias de Python, instaladas con uv
 - `alembic/`: migraciones de la base de datos
-- `uploads/`: almacenamiento de archivos subidos en el contenedor en caso de no especificar otro directorio
+- `uploads/`: almacenamiento local de archivos cuando `STORAGE_BACKEND=local`
 
 ### Frontend
 
@@ -149,7 +152,7 @@ El frontend se encuentra en `frontend/` y está estructurado para una SPA Vue:
 - `src/api`: cliente Axios y tipos generados para la API.
 - `src/services`: llamadas a la API y lógica de comunicación.
 - `src/components`: componentes reutilizables de interfaz.
-- `src/views`: páginas principales como login, registro, drive y papelera.
+- `src/views`: páginas principales como login, registro, almacenamiento, papelera, compartidos, favoritos y páginas legales.
 - `src/utils`: utilidades comunes y validadores.
 - `src/lib`: helpers específicos del proyecto.
 
@@ -176,7 +179,9 @@ También contiene:
 
 - Python con FastAPI para API Rest de alto rendimiento
 - Arquitectura por capas
-- Autenticación JWT con python-jose
+- Autenticación JWT con PyJWT
+- boto3 para almacenamiento compatible con S3
+- uv para instalar y bloquear las dependencias de Python
 - SlowAPI para limitar el número de peticiones a los endpoints
 - APScheduler para tareas programadas (limpieza de la papelera)
 - Pytest para testing del backend
@@ -209,7 +214,7 @@ USUARIOS
 CARPETAS
 ├─ id (UUID)
 ├─ nombre_original
-├─ path (ruta del sistema de archivos)
+├─ path (ruta local o URI `s3://`)
 ├─ fecha_creacion
 ├─ fecha_eliminacion (soft delete)
 ├─ id_usuario (FK)
@@ -218,7 +223,7 @@ CARPETAS
 ARCHIVOS
 ├─ id (UUID)
 ├─ nombre_original
-├─ path (ruta del sistema de archivos)
+├─ path (ruta local o URI `s3://`)
 ├─ tamaño_bytes
 ├─ fecha_creacion
 ├─ fecha_eliminacion (soft delete)
@@ -253,37 +258,40 @@ ARCHIVOS_COMPARTIDOS
 
 | Tecnología         | Versión | Propósito                                           |
 | ------------------ | ------- | --------------------------------------------------- |
-| Vue.js             | 3.5.26  | Framework JavaScript progresivo                     |
+| Vue.js             | 3.5.44  | Framework JavaScript progresivo                     |
 | TypeScript         | 5.9.3   | Superset seguro de JavaScript con tipos             |
-| Vite               | 7.3.0   | Herramienta de compilación y servidor de desarrollo |
-| Tailwind CSS       | 4.1.18  | Framework CSS utilitario-first                      |
-| Reka UI            | 2.9.7   | Librería de componentes sin estilos                 |
-| TanStack Vue Query | 5.92.9  | Gestión de estado del servidor                      |
+| Vite               | 7.3.7   | Herramienta de compilación y servidor de desarrollo |
+| Tailwind CSS       | 4.3.3   | Framework CSS utilitario-first                      |
+| Reka UI            | 2.11.0  | Librería de componentes sin estilos                 |
+| TanStack Vue Query | 5.105.0 | Gestión de estado del servidor                      |
 | Pinia              | 3.0.4   | Gestión de estado de Vue                            |
 | Vue Router         | 4.6.4   | Enrutamiento del lado del cliente                   |
-| Axios              | 1.13.4  | Cliente HTTP                                        |
-| Zod                | 3.25.76 | Validación de esquemas                              |
+| Axios              | 1.21.0  | Cliente HTTP                                        |
+| Zod                | 4.6.7   | Validación de esquemas                              |
 | Vee-Validate       | 4.15.1  | Validación de formularios                           |
 
 ### Backend
 
 | Tecnología      | Versión | Propósito                                  |
 | --------------- | ------- | ------------------------------------------ |
-| FastAPI         | 0.162.0 | Framework web                              |
-| SQLAlchemy      | 2.1.6   | ORM y kit de herramientas de base de datos |
+| FastAPI         | 0.163.1 | Framework web                              |
+| SQLAlchemy      | 2.1.9   | ORM y kit de herramientas de base de datos |
 | PostgreSQL      | Última  | Base de datos relacional                   |
-| python-jose     | 3.5.0   | Implementación JWT                         |
+| PyJWT           | 2.15.1  | Implementación JWT                         |
+| boto3           | 1.44.13 | Cliente de almacenamiento compatible con S3 |
 | Uvicorn         | 0.54.0  | Servidor ASGI                              |
 | APScheduler     | 3.11.3  | Programación de tareas                     |
 | SlowAPI         | 0.1.10  | Limitación de velocidad                    |
 | Alembic         | 1.20.1  | Migraciones de base de datos               |
-| Pydantic        | 2.14.1  | Validación de datos                        |
-| psycopg         | 3.3.6   | Adaptador PostgreSQL (psycopg 3)           |
+| Pydantic        | 2.14.3  | Validación de datos                        |
+| psycopg         | 3.3.9   | Adaptador PostgreSQL (psycopg 3)           |
 
 ### DevOps y Herramientas
 
 - **Docker y Docker Compose** para levantar el backend
-- **Python 3.12** como entorno de ejecución
+- **Python 3.13** como entorno de ejecución
+- **uv** para las dependencias del backend
+- **Bun** para las dependencias y los scripts del frontend
 - **Node.js 22.23.4+, 24.22.2+ o 26.13.0+ (LTS recomendada: 26)** para proceso de compilación del frontend
 - **Git** para control de versiones
 
@@ -291,7 +299,7 @@ ARCHIVOS_COMPARTIDOS
 
 ### Requisitos Previos
 
-- Python 3.12+
+- Python 3.13+
 - Node.js 22.23.4+, 24.22.2+ o 26.13.0+ (LTS recomendada: 26)
 - Base de datos PostgreSQL 12+
 - Docker y Docker Compose
@@ -342,7 +350,15 @@ El contenedor de la API carga las dependencias definidas en `Dockerfile.dev` y e
 
 El backend usa Docker Compose y carga su configuración desde `backend/.env` en el entorno de desarrollo. No es necesario crear manualmente un entorno virtual ni instalar dependencias de Python para ejecutar el backend localmente.
 
-Si necesitas personalizar valores, puedes editar `backend/.env`. Utiliza `backend/.env.example` como referencia para desarrollo o `backend/.env.prod.example` como referencia para producción.
+Si necesitas personalizar valores, puedes editar `backend/.env`. Utiliza `backend/.env.example` como referencia para desarrollo local o `backend/.env.prod.example` como referencia para producción. Para guardar los archivos en un bucket compatible con S3, parte de `backend/.env.dev.s3.example` o `backend/.env.prod.s3.example`.
+
+Con `STORAGE_BACKEND=local` (valor por defecto) los archivos se escriben en `UPLOAD_DIR`. Con `STORAGE_BACKEND=s3` hacen falta estas variables:
+
+- `S3_BUCKET_NAME`
+- `S3_ENDPOINT_URL`
+- `AWS_ACCESS_KEY_ID`
+- `AWS_SECRET_ACCESS_KEY`
+- `AWS_REGION` (por defecto `auto`)
 
 ### Variables de Entorno del Frontend
 
@@ -442,9 +458,8 @@ Respuestas exitosas:
 2. **Vista previa de archivos:** Vista previa para imágenes, PDFs, documentos...
 3. **Filtrado:** Opciones de filtrado avanzado
 4. **URL temporal:** Enlaces temporales para permitir descargas de recursos a cualquier usuario sin cuenta en Zetta
-5. **Integración con buckets de almacenamiento:** Integración con Amazon S3 para almacenar los archivos (actualmente se guardan en el propio sistema de archivos del servidor)
-6. **Colaboración en tiempo real**: Permitir invitar a otros usuarios a editar el mismo archivo en tiempo real
-7. **Pausar, cancelar y reanudar**: Permitir pausar, cancelar o reanudar tanto descargas como subidas de archivos y carpetas
+5. **Colaboración en tiempo real**: Permitir invitar a otros usuarios a editar el mismo archivo en tiempo real
+6. **Pausar, cancelar y reanudar**: Permitir pausar, cancelar o reanudar tanto descargas como subidas de archivos y carpetas
 
 ### Mejoras de Rendimiento
 
@@ -463,4 +478,4 @@ TFC Grado Superior Desarrollo de Aplicaciones Web.
 
 ---
 
-**Última Actualización:** 31/05/2026
+**Última Actualización:** 13/12/2026
