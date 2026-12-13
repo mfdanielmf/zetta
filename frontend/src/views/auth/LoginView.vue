@@ -4,6 +4,7 @@ import type { HTMLAttributes } from 'vue'
 import { GalleryVerticalEnd } from 'lucide-vue-next'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Field, FieldDescription, FieldGroup, FieldLabel, FieldError } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 
@@ -11,7 +12,6 @@ import * as zod from 'zod'
 import { toTypedSchema } from '@vee-validate/zod'
 import { useField, useForm } from 'vee-validate'
 import { useAuthStore } from '@/stores/auth.store'
-import type { LoginRequest } from '@/api/types/types'
 import { useRouter } from 'vue-router'
 import Spinner from '@/components/ui/spinner/Spinner.vue'
 
@@ -27,6 +27,7 @@ const schema = toTypedSchema(
       .min(4, 'Mínimo 4 caracteres')
       .max(20, 'Máximo 20 caracteres'),
     contraseña: zod.string().min(1, 'Este campo es obligatorio').min(6, 'Mínimo 6 caracteres'),
+    documentosLeidos: zod.boolean().refine(Boolean, 'Confirma que has leído ambos documentos.'),
   }),
 )
 
@@ -34,12 +35,13 @@ const { handleSubmit, errors } = useForm({ validationSchema: schema })
 
 const { value: nombre } = useField('nombre', undefined, { initialValue: '' })
 const { value: contraseña } = useField('contraseña', undefined, { initialValue: '' })
+const { value: documentosLeidos } = useField('documentosLeidos', undefined, { initialValue: false })
 
 const authStore = useAuthStore()
 const router = useRouter()
 
-const onSubmit = handleSubmit(async (data: LoginRequest) => {
-  const success = await authStore.iniciarSesion(data)
+const onSubmit = handleSubmit(async ({ nombre, contraseña }) => {
+  const success = await authStore.iniciarSesion({ nombre, contraseña })
 
   if (success) {
     router.push({ name: 'archivos' })
@@ -80,6 +82,23 @@ const onSubmit = handleSubmit(async (data: LoginRequest) => {
         </Field>
 
         <Field>
+          <div class="flex items-start gap-2">
+            <Checkbox id="documentos-leidos" v-model="documentosLeidos" class="mt-0.5" />
+            <FieldLabel for="documentos-leidos" class="text-muted-foreground inline font-normal">
+              He leído la
+              <RouterLink :to="{ name: 'privacidad' }" target="_blank" rel="noopener">
+                <span class="underline">política de privacidad</span>
+              </RouterLink>
+              y el
+              <RouterLink :to="{ name: 'avisoLegal' }" target="_blank" rel="noopener">
+                <span class="underline">aviso legal</span> </RouterLink
+              >.
+            </FieldLabel>
+          </div>
+          <FieldError v-if="errors.documentosLeidos">{{ errors.documentosLeidos }}</FieldError>
+        </Field>
+
+        <Field>
           <Button type="submit" class="hover:cursor-pointer" :disabled="authStore.cargando">
             <Spinner v-if="authStore.cargando" />
             {{ !authStore.cargando ? 'Iniciar Sesión' : 'Cargando...' }}
@@ -87,10 +106,5 @@ const onSubmit = handleSubmit(async (data: LoginRequest) => {
         </Field>
       </FieldGroup>
     </form>
-
-    <FieldDescription class="px-6 text-center">
-      Al hacer click en continuar, aceptas nuestros <a href="#">Términos de Servicio</a> y
-      <a href="#">Política de Privacidad</a>.
-    </FieldDescription>
   </div>
 </template>

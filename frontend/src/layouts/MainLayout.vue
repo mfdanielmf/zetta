@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import AppSidebar from '@/components/AppSidebar.vue'
+import LegalLinks from '@/components/LegalLinks.vue'
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -96,9 +97,10 @@ const mainBreadcrumb = computed(() => {
         </div>
       </header>
       <!-- Contenido aquí -->
-      <div class="px-4">
+      <div class="flex-1 px-4">
         <RouterView />
       </div>
+      <LegalLinks class="mt-4 border-t px-4 py-3" />
     </SidebarInset>
   </SidebarProvider>
 </template>

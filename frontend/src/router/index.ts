@@ -10,6 +10,7 @@ import { useSelectedStore } from '@/stores/selected.store'
 
 const MainLayout = () => import('@/layouts/MainLayout.vue')
 const AuthLayout = () => import('@/layouts/AuthLayout.vue')
+const LegalLayout = () => import('@/layouts/LegalLayout.vue')
 
 const RegisterView = () => import('@/views/auth/RegisterView.vue')
 const LoginView = () => import('@/views/auth/LoginView.vue')
@@ -26,6 +27,11 @@ const FavoriteView = () => import('@/views/favorite/FavoriteView.vue')
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
+  scrollBehavior(to, from, savedPosition) {
+    if (to.meta.legalTitle || from.meta.legalTitle) {
+      return savedPosition ?? { top: 0 }
+    }
+  },
   routes: [
     {
       path: '/',
@@ -134,6 +140,31 @@ const router = createRouter({
       ],
     },
     {
+      path: '/legal',
+      component: LegalLayout,
+      redirect: { name: 'avisoLegal' },
+      children: [
+        {
+          path: 'aviso-legal',
+          name: 'avisoLegal',
+          component: () => import('@/views/legal/LegalNoticeView.vue'),
+          meta: { legalTitle: 'Aviso legal' },
+        },
+        {
+          path: 'privacidad',
+          name: 'privacidad',
+          component: () => import('@/views/legal/PrivacyPolicyView.vue'),
+          meta: { legalTitle: 'Política de privacidad' },
+        },
+        {
+          path: 'cookies',
+          name: 'cookies',
+          component: () => import('@/views/legal/CookiePolicyView.vue'),
+          meta: { legalTitle: 'Política de cookies' },
+        },
+      ],
+    },
+    {
       path: '/:pathMatch(.*)*',
       name: '404',
       component: NotFoundView,
@@ -186,7 +217,11 @@ router.beforeEach(async (to) => {
 })
 
 // Resetear breadcrumb al salir de los detalles de la carpeta
-router.afterEach((to) => {
+router.afterEach((to, _from, failure) => {
+  if (failure) return
+
+  document.title = to.meta.legalTitle ? `${to.meta.legalTitle} | Zetta` : 'Zetta'
+
   const folderStore = useFolderStore()
 
   if (
