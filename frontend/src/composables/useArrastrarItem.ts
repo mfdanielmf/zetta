@@ -13,6 +13,7 @@ interface Movimiento {
   item: Item
   idDestino: string | null
   idUsuario: string
+  deshacer?: boolean
 }
 
 const mutationKey = ['moverItem']
@@ -31,11 +32,14 @@ export function useArrastrarItem(lista: Ref<GetItemsResponse | undefined>) {
 
   const { mutate, isPending } = useMutation({
     mutationKey,
-    mutationFn: ({ item, idDestino }: Movimiento) =>
-      itemsApi.moverItem(item.id, {
+    mutationFn: ({ item, idDestino, idUsuario }: Movimiento) => {
+      toast.dismiss(`mover-${idUsuario}-${item.id}`)
+
+      return itemsApi.moverItem(item.id, {
         id_carpeta_destino: idDestino,
         tipo: item.tipo === 'file' ? 'archivo' : 'carpeta',
-      }),
+      })
+    },
     onSuccess: (_, { item, idUsuario }) => {
       if (authStore.usuario?.id === idUsuario && selectedStore.estaSeleccionado(item.id)) {
         selectedStore.toggleSeleccionado(item.id, item.tipo)
@@ -46,7 +50,7 @@ export function useArrastrarItem(lista: Ref<GetItemsResponse | undefined>) {
 
       toast.error(typeof detalle === 'string' ? detalle : 'No se pudo mover el elemento')
     },
-    onSettled: async (_, error, { item, idDestino, idUsuario }) => {
+    onSettled: async (_, error, { item, idDestino, idUsuario, deshacer }) => {
       const origen = item.id_carpeta
         ? ['itemsCarpeta', idUsuario, item.id_carpeta]
         : ['items', idUsuario]
@@ -59,7 +63,31 @@ export function useArrastrarItem(lista: Ref<GetItemsResponse | undefined>) {
         queryClient.invalidateQueries({ queryKey: ['favoritos'] }),
       ])
 
-      if (!error) await actualizacion
+      if (error) return
+
+      await actualizacion
+      if (authStore.usuario?.id !== idUsuario) return
+
+      if (deshacer) {
+        toast.success('Movimiento deshecho')
+        return
+      }
+
+      toast.success('Elemento movido', {
+        id: `mover-${idUsuario}-${item.id}`,
+        action: {
+          label: 'Deshacer',
+          onClick: () => {
+            if (authStore.usuario?.id !== idUsuario) return
+            mutate({
+              item: { ...item, id_carpeta: idDestino },
+              idDestino: item.id_carpeta ?? null,
+              idUsuario,
+              deshacer: true,
+            })
+          },
+        },
+      })
     },
   })
 
@@ -75,7 +103,7 @@ export function useArrastrarItem(lista: Ref<GetItemsResponse | undefined>) {
           (movimiento) =>
             movimiento.idUsuario === authStore.usuario?.id &&
             movimiento.item.id === item.id &&
-            movimiento.item.id_carpeta === item.id_carpeta,
+            (movimiento.item.id_carpeta ?? null) === (item.id_carpeta ?? null),
         ),
     )
     return { ...datos, items, total: datos.total - (datos.items.length - items.length) }
