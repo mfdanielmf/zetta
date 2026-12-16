@@ -7,6 +7,7 @@ import type {
   GetItemsTrashResponse,
   GetReceivedItemsResponse,
   GetSentItemsResponse,
+  ReordenarItemRequest,
 } from '../types/types'
 
 const URL = '/api/v2/items'
@@ -14,6 +15,9 @@ const URL = '/api/v2/items'
 export default {
   obtenerItems(params: Params) {
     return api().get<GetItemsResponse>(URL, { params })
+  },
+  moverItem(idItem: string, datos: ReordenarItemRequest) {
+    return api().put<void>(URL + `/${idItem}/reordenar`, datos)
   },
   obtenerItemsCarpeta(idCarpeta: string, params: Params) {
     return api().get<GetFolderItemsResponse>(URL + `/${idCarpeta}/items`, { params })
