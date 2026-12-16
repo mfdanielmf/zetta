@@ -9,6 +9,14 @@ from app.models.folder import Folder
 from app.models.user import User
 
 
+def bloquear_arbol_usuario(usuario: User, db: Session) -> None:
+    # Si el usuario pasa 2 peticiones por aquí a la vez, esperamos a que acabe la primera antes de nada
+    # para evitar pisarnos los cambios
+    db.query(User.id).filter(User.id == usuario.id).with_for_update(
+        key_share=True
+    ).one()
+
+
 def add_folder(carpeta: Folder, db: Session) -> Folder:
     db.add(carpeta)
     db.commit()
@@ -51,7 +59,7 @@ def get_folders_user(id_usuario: uuid.UUID, db: Session) -> list[Folder]:
 
 
 def get_folder_name_anidada(
-    id_carpeta_padre: str, nombre_carpeta: str, usuario: User, db: Session
+    id_carpeta_padre: uuid.UUID, nombre_carpeta: str, usuario: User, db: Session
 ) -> Folder | None:
     return (
         db.query(Folder)

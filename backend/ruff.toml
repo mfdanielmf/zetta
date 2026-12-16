@@ -12,5 +12,6 @@ ignore= [
     # If anidados
     "SIM102",
     # Detección depends
-    "B008"
+    "B008",
+    "SIM103"
 ]

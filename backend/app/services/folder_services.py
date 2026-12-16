@@ -75,7 +75,9 @@ def obtener_carpetas_dentro_carpeta(
     return carpeta.carpetas
 
 
-def obtener_carpeta_usuario_id(id_carpeta: str, usuario: User, db: Session) -> Folder:
+def obtener_carpeta_usuario_id(
+    id_carpeta: uuid.UUID, usuario: User, db: Session
+) -> Folder:
     """
     CarpetaNoEncontradaException
     """
@@ -114,13 +116,14 @@ def obtener_carpetas_papelera_raiz(usuario: User, db: Session) -> list[Folder]:
 
 
 def guardar_archivo_carpeta(
-    id_carpeta: str, file_upload: UploadFile, db: Session, usuario: User
+    id_carpeta: uuid.UUID, file_upload: UploadFile, db: Session, usuario: User
 ) -> File:
     """
     TamañoExcedidoException, CarpetaNoEncontradaException, NombreYaUsadoException,
     TipoArchivoNoPermitidoException
     """
     tamano = validar_archivo(file_upload)
+    folder_repo.bloquear_arbol_usuario(usuario=usuario, db=db)
 
     carpeta: Folder = obtener_carpeta_usuario_id(
         id_carpeta=id_carpeta, usuario=usuario, db=db
@@ -160,11 +163,12 @@ def guardar_archivo_carpeta(
 
 
 def crear_carpeta_anidada(
-    id_carpeta_padre: str, nombre: str, usuario: User, db: Session
+    id_carpeta_padre: uuid.UUID, nombre: str, usuario: User, db: Session
 ) -> Folder:
     """
     CarpetaNoEncontradaException, NombreYaUsadoException
     """
+    folder_repo.bloquear_arbol_usuario(usuario=usuario, db=db)
     carpeta_padre: Folder | None = folder_repo.get_folder_id_user(
         id=id_carpeta_padre, usuario=usuario, db=db
     )
@@ -207,6 +211,7 @@ def añadir_carpeta_papelera(
     """
     CarpetaPapeleraException, CarpetaNoEncontradaException
     """
+    folder_repo.bloquear_arbol_usuario(usuario=usuario, db=db)
     if folder_repo.get_folder_trash(
         id_carpeta=id_carpeta, id_usuario=usuario.id, db=db
     ):
@@ -239,6 +244,7 @@ def restaurar_carpeta_papelera(id_carpeta: uuid.UUID, usuario: User, db: Session
     """
     CarpetaNoEncontradaException
     """
+    folder_repo.bloquear_arbol_usuario(usuario=usuario, db=db)
     carpeta: Folder = obtener_carpeta_papelera(
         id_carpeta=id_carpeta, usuario=usuario, db=db
     )
@@ -279,6 +285,7 @@ def eliminar_carpeta_permanente(id_carpeta: uuid.UUID, usuario: User, db: Sessio
     """
     CarpetaNoEncontradaException, EliminarDiscoException
     """
+    folder_repo.bloquear_arbol_usuario(usuario=usuario, db=db)
     carpeta: Folder = obtener_carpeta_papelera(
         id_carpeta=id_carpeta, usuario=usuario, db=db
     )

@@ -64,6 +64,7 @@ def añadir_multiples_items_papelera(
                 file_repo.update_file(archivo=archivo, db=db)
 
             else:
+                folder_repo.bloquear_arbol_usuario(usuario=usuario, db=db)
                 if folder_repo.get_folder_trash(
                     id_carpeta=item.id, id_usuario=usuario.id, db=db
                 ):
@@ -124,6 +125,7 @@ def eliminar_multiples_items_permanente(
                 multiple_repo.delete_file(archivo=archivo, db=db)
 
             else:
+                folder_repo.bloquear_arbol_usuario(usuario=usuario, db=db)
                 carpeta: Folder = folder_services.obtener_carpeta_papelera(
                     id_carpeta=item.id, usuario=usuario, db=db
                 )
@@ -164,6 +166,7 @@ def restaurar_multiples_items_papelera(
                 file_repo.update_file(archivo=archivo, db=db)
 
             else:
+                folder_repo.bloquear_arbol_usuario(usuario=usuario, db=db)
                 carpeta: Folder = folder_services.obtener_carpeta_papelera(
                     id_carpeta=item.id, usuario=usuario, db=db
                 )

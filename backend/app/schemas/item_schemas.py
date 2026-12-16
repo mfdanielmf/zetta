@@ -1,4 +1,5 @@
 from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel
 
@@ -7,6 +8,11 @@ from app.schemas.file_schemas import FileBase
 from app.schemas.folder_schemas import FolderBase
 from app.schemas.shared_file_schemas import ArchivoCompartidoBase
 from app.schemas.shared_folder_schemas import CarpetaCompartidaBase
+
+
+class ReordenarItemRequest(BaseModel):
+    id_carpeta_destino: UUID
+    tipo: Literal["archivo", "carpeta"]
 
 
 class FileItem(FileBase):

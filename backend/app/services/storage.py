@@ -9,7 +9,11 @@ from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import UploadFile
 
 from app.config import config
-from app.models.exceptions import ArchivoNoEncontradoException, EliminarDiscoException
+from app.models.exceptions import (
+    ArchivoNoEncontradoException,
+    EliminarDiscoException,
+    MovimientoStorageException,
+)
 from app.models.file import File
 from app.models.folder import Folder
 from app.models.user import User
@@ -44,6 +48,59 @@ def _extraer_path_s3(path: str) -> PathS3:
 
 def _es_path_s3(path: str) -> bool:
     return path.startswith("s3://")
+
+
+# Para mover un elemento, copiamos al destino el elemento y luego eliminamos la copia del destino antiguo
+def copiar_item_storage(origen: str, destino: str, es_carpeta: bool) -> None:
+    try:
+        if not _es_path_s3(destino):
+            if es_carpeta:
+                directorio = Path(destino)
+            else:
+                directorio = Path(destino).parent
+
+            directorio.mkdir(parents=True, exist_ok=True)
+
+        if es_carpeta:
+            return
+
+        if _es_path_s3(origen):
+            bucket, key = _extraer_path_s3(path=origen)
+            s3 = _obtener_cliente_s3()
+
+            if _es_path_s3(destino):
+                bucket_destino, key_destino = _extraer_path_s3(path=destino)
+
+                s3.copy(
+                    CopySource={"Bucket": bucket, "Key": key},
+                    Bucket=bucket_destino,
+                    Key=key_destino,
+                )
+            else:
+                s3.download_file(Bucket=bucket, Key=key, Filename=destino)
+
+        elif _es_path_s3(destino):
+            bucket, key = _extraer_path_s3(path=destino)
+
+            _obtener_cliente_s3().upload_file(Filename=origen, Bucket=bucket, Key=key)
+        else:
+            shutil.copy2(src=origen, dst=destino)
+
+    except Exception:
+        raise MovimientoStorageException(
+            "Error al copiar el elemento en el almacenamiento"
+        )
+
+
+def limpiar_movimiento(path: str, es_carpeta: bool, mensaje_error: str) -> None:
+    try:
+        if es_carpeta:
+            _eliminar_path_carpeta(path)
+        else:
+            _eliminar_path_archivo(path)
+
+    except EliminarDiscoException:
+        raise MovimientoStorageException(mensaje_error)
 
 
 # ARCHIVOS
@@ -119,8 +176,10 @@ def eliminar_archivo_storage(archivo: File) -> None:
     """
     EliminarDiscoException
     """
-    path: str = archivo.path
+    _eliminar_path_archivo(archivo.path)
 
+
+def _eliminar_path_archivo(path: str) -> None:
     try:
         if _es_path_s3(path):
             bucket, key = _extraer_path_s3(path)
@@ -203,8 +262,10 @@ def eliminar_carpeta_storage(carpeta: Folder):
     """
     EliminarDiscoException
     """
-    path: str = carpeta.path
+    _eliminar_path_carpeta(carpeta.path)
 
+
+def _eliminar_path_carpeta(path: str) -> None:
     if _es_path_s3(path):
         bucket, path_s3 = _extraer_path_s3(path)
 
