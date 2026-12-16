@@ -76,6 +76,33 @@ def get_items(
     }
 
 
+@item_router.put("/{id_item}/reordenar", status_code=204)
+@limiter.limit(DEFAULT_RATE_LIMIT)
+def reordenar_item(
+    request: Request,
+    id_item: UUID,
+    datos: item_schemas.ReordenarItemRequest,
+    usuario: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    try:
+        item_services.mover_item(
+            id_item=id_item,
+            id_carpeta_destino=datos.id_carpeta_destino,
+            tipo=datos.tipo,
+            usuario=usuario,
+            db=db,
+        )
+    except (ex.ArchivoNoEncontradoException, ex.CarpetaNoEncontradaException) as e1:
+        raise HTTPException(404, detail=str(e1))
+    except (ex.MovimientoInvalidoException, ex.NombreYaUsadoException) as e2:
+        raise HTTPException(409, detail=str(e2))
+    except ex.MovimientoStorageException as e3:
+        raise HTTPException(500, detail=str(e3)) from e3
+
+    return 204
+
+
 @item_router.get(
     "/{id_carpeta}/items", response_model=item_schemas.PaginatedItemResponse
 )

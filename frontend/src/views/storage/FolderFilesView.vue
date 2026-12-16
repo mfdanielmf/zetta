@@ -51,6 +51,7 @@ import {
   Ellipsis,
   Folder,
   FolderPlus,
+  GripVertical,
   Plus,
   SearchIcon,
   Share2,
@@ -69,6 +70,7 @@ import { useDownloadStore } from '@/stores/download.store'
 import { downloadMultipleService } from '@/services/multiple.services'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { useDebounceFn } from '@vueuse/core'
+import { useArrastrarItem } from '@/composables/useArrastrarItem'
 import type { ItemMultipleRequest } from '@/api/types/types'
 import esPropietario from '@/utils/esPropietario'
 
@@ -101,7 +103,6 @@ const noData = computed(() => {
 
 const todosSeleccionados = computed(() => {
   return (
-    dataItems &&
     dataItems.value?.items &&
     dataItems.value.items.length > 0 &&
     selectedStore.itemsSeleccionados.length === dataItems.value.items.length
@@ -150,12 +151,43 @@ watch(busqueda, (nuevoValor: string) => {
   selectedStore.reset()
 })
 
-const { data: dataItems, isLoading: loadingItems } = useGetFolderItems(
+const { data: listaItems, isLoading: loadingItems } = useGetFolderItems(
   idCarpeta,
   pagina,
   limite,
   busquedaDebounced,
 )
+const {
+  dataItems: itemsOptimistas,
+  arrastrado,
+  permitirSoltar,
+  soltarEnDestino,
+  destinoActivo,
+  cursor,
+  salirDelDestino,
+  puedeArrastrar,
+  iniciarArrastre,
+  terminarArrastre,
+  sobreCarpeta,
+  soltarEnCarpeta,
+} = useArrastrarItem(listaItems)
+const dataItems = computed(() => {
+  if (route.name === 'carpeta') {
+    return itemsOptimistas.value
+  }
+
+  return listaItems.value
+})
+
+const carpetaSuperior = computed(() => {
+  const indice = folderStore.carpetaActiva.findIndex((carpeta) => carpeta.id === idCarpeta.value)
+
+  if (indice > 0) {
+    return folderStore.carpetaActiva[indice - 1]
+  }
+
+  return undefined
+})
 
 const subirAbierto = ref<boolean>(false)
 const crearAbierto = ref<boolean>(false)
@@ -418,6 +450,43 @@ async function mandarItemPapelera(idItem: string, tipo: 'file' | 'folder') {
       @compartir-seleccionado="compartirSeleccion"
     />
 
+    <div v-if="route.name === 'carpeta' && arrastrado" class="flex flex-wrap gap-2">
+      <div
+        v-if="carpetaSuperior"
+        class="rounded-md border border-dashed px-3 py-2 text-sm"
+        :class="{ 'bg-sky-100 dark:bg-sky-950': destinoActivo === carpetaSuperior.id }"
+        @dragover="permitirSoltar($event, carpetaSuperior.id)"
+        @dragleave="salirDelDestino($event, carpetaSuperior.id)"
+        @drop="soltarEnDestino($event, carpetaSuperior.id)"
+      >
+        Soltar en {{ carpetaSuperior.nombre }}
+      </div>
+      <div
+        class="rounded-md border border-dashed px-3 py-2 text-sm"
+        :class="{ 'bg-sky-100 dark:bg-sky-950': destinoActivo === null }"
+        @dragover="permitirSoltar($event, null)"
+        @dragleave="salirDelDestino($event, null)"
+        @drop="soltarEnDestino($event, null)"
+      >
+        Soltar en la raíz de Almacenamiento
+      </div>
+    </div>
+
+    <Teleport to="body">
+      <span
+        aria-hidden="true"
+        class="pointer-events-none fixed z-50 -mt-3 -translate-x-1/2 -translate-y-full rounded-full bg-black px-3 py-1 text-xs font-medium whitespace-nowrap text-white shadow-sm transition-[opacity,visibility] duration-150 ease-out motion-reduce:transition-none"
+        :class="
+          route.name === 'carpeta' && destinoActivo !== undefined
+            ? 'visible opacity-100'
+            : 'invisible opacity-0'
+        "
+        :style="{ left: cursor.x + 'px', top: cursor.y + 'px' }"
+      >
+        Suelta aquí para mover
+      </span>
+    </Teleport>
+
     <Table>
       <TableCaption v-if="loadingItems || noData">
         {{ loadingItems ? 'Cargando...' : 'Esta carpeta no tiene contenido.' }}
@@ -450,10 +519,36 @@ async function mandarItemPapelera(idItem: string, tipo: 'file' | 'folder') {
               ? handleNavigationDetallesCarpeta(item.id, item.nombre_original)
               : null
           "
-          :class="{ 'hover:cursor-pointer': item.tipo === 'folder' }"
+          :class="{
+            'hover:cursor-pointer': item.tipo === 'folder',
+            'bg-sky-100 hover:bg-sky-100 dark:bg-sky-950 dark:hover:bg-sky-950':
+              route.name === 'carpeta' && destinoActivo === item.id,
+          }"
+          @dragover="route.name === 'carpeta' && sobreCarpeta($event, item)"
+          @dragleave="route.name === 'carpeta' && salirDelDestino($event, item.id)"
+          @drop="route.name === 'carpeta' && soltarEnCarpeta($event, item)"
         >
           <TableCell class="cursor-default" @click.stop>
             <div class="flex items-center gap-4">
+              <span
+                v-if="route.name === 'carpeta' && puedeArrastrar(item)"
+                class="group/arrastre relative inline-flex text-muted-foreground"
+                @click.stop
+              >
+                <span
+                  class="inline-flex cursor-grab active:cursor-grabbing"
+                  draggable="true"
+                  @dragstart="iniciarArrastre($event, item)"
+                  @dragend="terminarArrastre"
+                >
+                  <GripVertical :size="18" />
+                </span>
+                <span
+                  class="pointer-events-none absolute top-1/2 left-full z-10 ml-2 hidden -translate-y-1/2 rounded bg-popover px-2 py-1 text-xs whitespace-nowrap text-popover-foreground shadow-sm group-hover/arrastre:block"
+                >
+                  Arrastra para mover
+                </span>
+              </span>
               <Checkbox
                 class="border-neutral-400"
                 :model-value="selectedStore.estaSeleccionado(item.id)"
