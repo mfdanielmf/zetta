@@ -60,5 +60,13 @@ class NombreYaUsadoException(Exception):
     pass
 
 
+class MovimientoInvalidoException(Exception):
+    pass
+
+
+class MovimientoStorageException(Exception):
+    pass
+
+
 class EliminarDiscoException(Exception):
     pass

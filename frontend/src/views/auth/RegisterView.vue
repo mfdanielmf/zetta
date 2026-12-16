@@ -4,6 +4,7 @@ import type { HTMLAttributes } from 'vue'
 import { GalleryVerticalEnd } from 'lucide-vue-next'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Field, FieldDescription, FieldGroup, FieldLabel, FieldError } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 
@@ -11,7 +12,6 @@ import * as zod from 'zod'
 import { toTypedSchema } from '@vee-validate/zod'
 import { useField, useForm } from 'vee-validate'
 import { useAuthStore } from '@/stores/auth.store'
-import type { UserRequest } from '@/api/types/types'
 import { useRouter } from 'vue-router'
 import Spinner from '@/components/ui/spinner/Spinner.vue'
 
@@ -30,6 +30,7 @@ const schema = toTypedSchema(
       correo: zod.string().min(1, 'Este campo es obligatorio').email('Correo incorrecto'),
       contraseña: zod.string().min(1, 'Este campo es obligatorio').min(6, 'Mínimo 6 caracteres'),
       contraseña_repetir: zod.string().min(1, 'Este campo es obligatorio'),
+      documentosLeidos: zod.boolean().refine(Boolean, 'Confirma que has leído ambos documentos.'),
     })
     .refine((data) => data.contraseña === data.contraseña_repetir, {
       message: 'Las contraseñas no coinciden',
@@ -45,13 +46,19 @@ const { value: contraseña } = useField('contraseña', undefined, { initialValue
 const { value: contraseña_repetir } = useField('contraseña_repetir', undefined, {
   initialValue: '',
 })
+const { value: documentosLeidos } = useField('documentosLeidos', undefined, { initialValue: false })
 
 const authStore = useAuthStore()
 
 const router = useRouter()
 
-const onSubmit = handleSubmit(async (data: UserRequest) => {
-  const success = await authStore.registrarUsuario(data)
+const onSubmit = handleSubmit(async ({ nombre, correo, contraseña, contraseña_repetir }) => {
+  const success = await authStore.registrarUsuario({
+    nombre,
+    correo,
+    contraseña,
+    contraseña_repetir,
+  })
 
   if (success) {
     router.push({ name: 'login' })
@@ -109,6 +116,23 @@ const onSubmit = handleSubmit(async (data: UserRequest) => {
         </Field>
 
         <Field>
+          <div class="flex items-start gap-2">
+            <Checkbox id="documentos-leidos" v-model="documentosLeidos" class="mt-0.5" />
+            <FieldLabel for="documentos-leidos" class="text-muted-foreground inline font-normal">
+              He leído la
+              <RouterLink :to="{ name: 'privacidad' }" target="_blank" rel="noopener">
+                <span class="underline">política de privacidad</span>
+              </RouterLink>
+              y el
+              <RouterLink :to="{ name: 'avisoLegal' }" target="_blank" rel="noopener">
+                <span class="underline">aviso legal</span> </RouterLink
+              >.
+            </FieldLabel>
+          </div>
+          <FieldError v-if="errors.documentosLeidos">{{ errors.documentosLeidos }}</FieldError>
+        </Field>
+
+        <Field>
           <Button type="submit" class="hover:cursor-pointer" :disabled="authStore.cargando">
             <Spinner v-if="authStore.cargando" />
             {{ !authStore.cargando ? 'Crear Cuenta' : 'Cargando...' }}
@@ -116,10 +140,5 @@ const onSubmit = handleSubmit(async (data: UserRequest) => {
         </Field>
       </FieldGroup>
     </form>
-
-    <FieldDescription class="px-6 text-center">
-      Al hacer click en continuar, aceptas nuestros <a href="#">Términos de Servicio</a> y
-      <a href="#">Política de Privacidad</a>.
-    </FieldDescription>
   </div>
 </template>

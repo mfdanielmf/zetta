@@ -45,6 +45,7 @@ export type SharedFileItem = components['schemas']['SharedFileItem']
 
 //ITEMS
 export type GetItemsResponse = components['schemas']['PaginatedItemResponse']
+export type ReordenarItemRequest = components['schemas']['ReordenarItemRequest']
 export type GetFolderItemsResponse = components['schemas']['PaginatedItemResponse']
 export type GetItemsTrashResponse = components['schemas']['PaginatedItemResponse']
 export type GetItemsFolderTrashResponse = components['schemas']['PaginatedItemResponse']
