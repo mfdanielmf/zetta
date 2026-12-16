@@ -21,7 +21,7 @@ from app.services import folder_services, storage
 
 def mover_item(
     id_item: UUID,
-    id_carpeta_destino: UUID,
+    id_carpeta_destino: UUID | None,
     tipo: Literal["archivo", "carpeta"],
     usuario: User,
     db: Session,
@@ -44,32 +44,41 @@ def mover_item(
             f"No se ha encontrado el elemento con id {id_item}"
         )
 
-    destino = folder_services.obtener_carpeta_usuario_id(
-        id_carpeta=id_carpeta_destino, usuario=usuario, db=db
-    )
+    if id_carpeta_destino is None:
+        ruta_carpeta_destino = storage.ruta_raiz_usuario(usuario=usuario)
+    else:
+        destino = folder_services.obtener_carpeta_usuario_id(
+            id_carpeta=id_carpeta_destino, usuario=usuario, db=db
+        )
+        ruta_carpeta_destino = destino.path
 
     ruta_original = item.path
     prefijo = f"{ruta_original}/"
 
-    if es_carpeta and (destino.id == item.id or destino.path.startswith(prefijo)):
+    if es_carpeta and (
+        id_carpeta_destino == item.id or ruta_carpeta_destino.startswith(prefijo)
+    ):
         raise ex.MovimientoInvalidoException(
             "No puedes mover una carpeta dentro de sí misma o de una subcarpeta"
         )
 
     if item_repo.hay_padre_en_papelera(
-        origen=item, destino=destino, usuario=usuario, db=db
+        ruta_origen=ruta_original,
+        ruta_destino=ruta_carpeta_destino,
+        usuario=usuario,
+        db=db,
     ):
         raise ex.CarpetaNoEncontradaException(
             "El origen o el destino está dentro de una carpeta en la papelera"
         )
 
-    if item.id_carpeta == destino.id:
+    if item.id_carpeta == id_carpeta_destino:
         return
 
     if item_repo.existe_nombre_en_carpeta(
         modelo=modelo,
         nombre=item.nombre_original,
-        destino=destino,
+        id_carpeta_destino=id_carpeta_destino,
         usuario=usuario,
         db=db,
     ):
@@ -77,7 +86,7 @@ def mover_item(
             f"Ya existe un elemento con el nombre '{item.nombre_original}' en la carpeta destino"
         )
 
-    ruta_destino = f"{destino.path}/{ruta_original.rsplit('/', 1)[-1]}"
+    ruta_destino = f"{ruta_carpeta_destino}/{ruta_original.rsplit('/', 1)[-1]}"
 
     elementos: list[File | Folder] = [item]
 
@@ -104,7 +113,9 @@ def mover_item(
 
         raise
 
-    item_repo.guardar_movimiento(item=item, destino=destino, db=db)
+    item_repo.guardar_movimiento(
+        item=item, id_carpeta_destino=id_carpeta_destino, db=db
+    )
 
     # Otro movimiento podría volver a ocupar el origen al liberar el bloqueo del commit.
     folder_repo.bloquear_arbol_usuario(usuario=usuario, db=db)

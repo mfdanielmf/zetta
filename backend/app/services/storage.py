@@ -50,6 +50,12 @@ def _es_path_s3(path: str) -> bool:
     return path.startswith("s3://")
 
 
+def ruta_raiz_usuario(usuario: User) -> str:
+    if STORAGE == "s3":
+        return f"s3://{BUCKET_NAME}/{usuario.id}"
+    return str(UPLOAD_DIR / str(usuario.id))
+
+
 # Para mover un elemento, copiamos al destino el elemento y luego eliminamos la copia del destino antiguo
 def copiar_item_storage(origen: str, destino: str, es_carpeta: bool) -> None:
     try:

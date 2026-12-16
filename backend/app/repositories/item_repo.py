@@ -21,13 +21,15 @@ def get_item_activo(
 def existe_nombre_en_carpeta(
     modelo: File | Folder,
     nombre: str,
-    destino: Folder,
+    id_carpeta_destino: UUID | None,
     usuario: User,
     db: Session,
 ) -> bool:
     data = (
         db.query(modelo)
-        .filter_by(nombre_original=nombre, id_carpeta=destino.id, id_usuario=usuario.id)
+        .filter_by(
+            nombre_original=nombre, id_carpeta=id_carpeta_destino, id_usuario=usuario.id
+        )
         .first()
     )
 
@@ -38,7 +40,7 @@ def existe_nombre_en_carpeta(
 
 
 def hay_padre_en_papelera(
-    origen: File | Folder, destino: Folder, usuario: User, db: Session
+    ruta_origen: str, ruta_destino: str, usuario: User, db: Session
 ) -> bool:
     data = (
         db.query(Folder)
@@ -46,8 +48,8 @@ def hay_padre_en_papelera(
             Folder.id_usuario == usuario.id,
             Folder.fecha_eliminacion.is_not(None),
             or_(
-                func.starts_with(origen.path, Folder.path + "/"),
-                func.starts_with(destino.path, Folder.path + "/"),
+                func.starts_with(ruta_origen, Folder.path + "/"),
+                func.starts_with(ruta_destino, Folder.path + "/"),
             ),
         )
         .first()
@@ -77,8 +79,10 @@ def get_descendientes(carpeta: Folder, db: Session) -> list[File | Folder]:
     return descendientes
 
 
-def guardar_movimiento(item: File | Folder, destino: Folder, db: Session) -> None:
-    item.id_carpeta = destino.id
+def guardar_movimiento(
+    item: File | Folder, id_carpeta_destino: UUID | None, db: Session
+) -> None:
+    item.id_carpeta = id_carpeta_destino
     db.commit()
 
 

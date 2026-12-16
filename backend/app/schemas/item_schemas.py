@@ -11,7 +11,7 @@ from app.schemas.shared_folder_schemas import CarpetaCompartidaBase
 
 
 class ReordenarItemRequest(BaseModel):
-    id_carpeta_destino: UUID
+    id_carpeta_destino: UUID | None
     tipo: Literal["archivo", "carpeta"]
 
 
