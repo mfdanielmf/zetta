@@ -172,9 +172,7 @@ def get_received_files_with_user(
     pagina, limite = paginacion
 
     total, archivos_recibidos = (
-        shared_file_services.obtener_archivos_compartidos_paginados(
-            usuario=usuario, db=db, pagina=pagina, limite=limite
-        )
+        shared_file_services.obtener_archivos_recibidos_paginados(usuario=usuario, db=db, pagina=pagina, limite=limite)
     )
 
     return {
