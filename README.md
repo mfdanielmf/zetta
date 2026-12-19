@@ -430,10 +430,10 @@ Los endpoints de la API están disponibles en `http://localhost:8080/docs` o `ht
 
 Todos los endpoints de lista soportan paginación con parámetros de consulta y están limitados para evitar abusos:
 
-- `page`: Número de página (predeterminada: 1)
-- `limit`: Elementos por página (predeterminada: 10)
+- `pagina`: Número de página (predeterminada: 1)
+- `limite`: Elementos por página (predeterminada: 25, máximo: 100)
 
-Ejemplo: `GET /files?page=2&limit=20`
+Ejemplo: `GET /files?pagina=2&limite=20`
 
 ### Formato de Respuesta
 
@@ -478,4 +478,4 @@ TFC Grado Superior Desarrollo de Aplicaciones Web.
 
 ---
 
-**Última Actualización:** 13/12/2026
+**Última Actualización:** 19/12/2026
