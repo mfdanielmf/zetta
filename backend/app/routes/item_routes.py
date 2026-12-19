@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy.orm import Session
 
 from app.core.limiter import DEFAULT_RATE_LIMIT, limiter
@@ -100,7 +100,7 @@ def reordenar_item(
     except ex.MovimientoStorageException as e3:
         raise HTTPException(500, detail=str(e3)) from e3
 
-    return 204
+    return Response(status_code=204)
 
 
 @item_router.get(
