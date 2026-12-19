@@ -13,13 +13,16 @@ class ArchivoCompartido(Base):
     fecha_compartido = Column(DateTime, default=func.now())
 
     id_propietario = Column(
-        UUID(as_uuid=True), ForeignKey("usuarios.id"), nullable=False
+        UUID(as_uuid=True), ForeignKey("usuarios.id"), nullable=False, index=True
     )
-    id_receptor = Column(UUID(as_uuid=True), ForeignKey("usuarios.id"), nullable=False)
+    id_receptor = Column(
+        UUID(as_uuid=True), ForeignKey("usuarios.id"), nullable=False, index=True
+    )
     id_archivo = Column(
         UUID(as_uuid=True),
         ForeignKey("archivos.id", ondelete="CASCADE"),
         nullable=False,
+        index=True,
     )
 
     propietario = relationship(

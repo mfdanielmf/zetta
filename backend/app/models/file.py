@@ -19,13 +19,17 @@ class File(Base):
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     nombre_original = Column(String(100), nullable=False)
-    path = Column(String, nullable=False)
+    path = Column(String, nullable=False, index=True)
     tamaño_bytes = Column(BigInteger, nullable=False)
     fecha_creacion = Column(DateTime, default=func.now())
-    fecha_eliminacion = Column(DateTime, nullable=True)
+    fecha_eliminacion = Column(DateTime, nullable=True, index=True)
 
-    id_usuario = Column(UUID(as_uuid=True), ForeignKey("usuarios.id"), nullable=False)
-    id_carpeta = Column(UUID(as_uuid=True), ForeignKey("carpetas.id"), nullable=True)
+    id_usuario = Column(
+        UUID(as_uuid=True), ForeignKey("usuarios.id"), nullable=False, index=True
+    )
+    id_carpeta = Column(
+        UUID(as_uuid=True), ForeignKey("carpetas.id"), nullable=True, index=True
+    )
 
     usuario = relationship("User", back_populates="archivos", passive_deletes=True)
     carpeta = relationship("Folder", back_populates="archivos", passive_deletes=True)

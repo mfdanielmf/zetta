@@ -16,11 +16,13 @@ class ArchivoFavorito(Base):
         UUID(as_uuid=True),
         ForeignKey("usuarios.id", ondelete="CASCADE"),
         nullable=False,
+        index=True,
     )
     id_archivo = Column(
         UUID(as_uuid=True),
         ForeignKey("archivos.id", ondelete="CASCADE"),
         nullable=False,
+        index=True,
     )
 
     archivo = relationship("File", back_populates="favoritos", passive_deletes=True)

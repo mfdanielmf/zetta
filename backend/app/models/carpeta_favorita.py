@@ -16,11 +16,13 @@ class CarpetaFavorita(Base):
         UUID(as_uuid=True),
         ForeignKey("usuarios.id", ondelete="CASCADE"),
         nullable=False,
+        index=True,
     )
     id_carpeta = Column(
         UUID(as_uuid=True),
         ForeignKey("carpetas.id", ondelete="CASCADE"),
         nullable=False,
+        index=True,
     )
 
     carpeta = relationship("Folder", back_populates="favoritos", passive_deletes=True)
