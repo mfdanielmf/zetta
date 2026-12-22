@@ -1,3 +1,5 @@
+import os
+
 LONGITUD_MAXIMA: int = 200
 MAX_LONGITUD_NOMBRE: int = 100
 CARACTERES_PROHIBIDOS: tuple[str, ...] = ("/", "\\", "\x00")
@@ -47,3 +49,39 @@ def sanear_nombre_archivo_zip(name: str | None) -> str:
             name = "unnamed"
 
     return name
+
+
+def obtener_nombre_unico_zip(
+    nombre: str,
+    path_base: str,
+    nombres_usados: set[str],
+    es_carpeta: bool = False,
+) -> str:
+    # Si el nombre de archivo ya existe dentro del zip, añade (1) (2)...
+    if es_carpeta:
+        sufijo_carpeta = "/"
+    else:
+        sufijo_carpeta = ""
+    
+    candidato = f"{path_base}{nombre}{sufijo_carpeta}"
+
+    if candidato not in nombres_usados:
+        nombres_usados.add(candidato)
+
+        return candidato
+
+    if es_carpeta:
+        base, ext = nombre, ""
+    else:
+        base, ext = os.path.splitext(nombre)
+
+    contador: int = 1
+    while True:
+        candidato = f"{path_base}{base} ({contador}){ext}{sufijo_carpeta}"
+
+        if candidato not in nombres_usados:
+            nombres_usados.add(candidato)
+
+            return candidato
+            
+        contador += 1

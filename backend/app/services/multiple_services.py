@@ -31,7 +31,10 @@ from app.services import (
     storage,
     user_services,
 )
-from app.utils.path_security import sanear_nombre_archivo_zip
+from app.utils.path_security import (
+    obtener_nombre_unico_zip,
+    sanear_nombre_archivo_zip,
+)
 
 
 def añadir_multiples_items_papelera(
@@ -287,6 +290,7 @@ def descargar_multiples_items(
     try:
         with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zipf:
             archivos_s3: list[tuple[str, str]] = []
+            nombres_usados: set[str] = set()
 
             for item in items:
                 if item.tipo == "archivo":
@@ -294,11 +298,21 @@ def descargar_multiples_items(
                         id_archivo=item.id, usuario=usuario, db=db
                     )
 
-                    arcname = sanear_nombre_archivo_zip(archivo.nombre_original)
+                    nombre_seguro = sanear_nombre_archivo_zip(archivo.nombre_original)
 
                     if archivo.path.startswith("s3://"):
+                        arcname = obtener_nombre_unico_zip(
+                            nombre=nombre_seguro,
+                            path_base="",
+                            nombres_usados=nombres_usados,
+                        )
                         archivos_s3.append((archivo.path, arcname))
                     elif os.path.exists(archivo.path):
+                        arcname = obtener_nombre_unico_zip(
+                            nombre=nombre_seguro,
+                            path_base="",
+                            nombres_usados=nombres_usados,
+                        )
                         zipf.write(archivo.path, arcname=arcname)
 
                 else:
@@ -307,7 +321,10 @@ def descargar_multiples_items(
                     )
 
                     folder_services.añadir_carpeta_a_zip(
-                        zipf=zipf, carpeta=carpeta, path_base=""
+                        zipf=zipf,
+                        carpeta=carpeta,
+                        path_base="",
+                        nombres_usados=nombres_usados,
                     )
 
             folder_services.añadir_archivos_s3_zip(zipf, archivos_s3)
