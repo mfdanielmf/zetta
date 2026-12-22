@@ -9,6 +9,7 @@ from app.main import app
 from app.middleware.auth_middleware import get_current_user
 from app.models.exceptions import ArchivoNoEncontradoException
 from app.models.file import File
+from app.services import storage as st
 from app.services.file_services import DescargaArchivo
 from tests.util import override_get_current_user
 
@@ -98,3 +99,63 @@ def test_descargar_archivo_s3_devuelve_json():
     assert response.json() == {"url": url, "nombre_original": nombre_original}
     
     app.dependency_overrides.clear()
+
+
+def test_descargar_archivo_s3_fuerza_attachment_y_octet_stream():
+    with patch("app.services.storage._obtener_cliente_s3") as mock_get_s3:
+        mock_s3 = mock_get_s3.return_value
+        mock_s3.generate_presigned_url.return_value = "https://bucket.example.com/signed"
+
+        resultado = st.descargar_archivo_storage(
+            path_archivo="s3://mi-bucket/usuario/archivo.svg",
+            nombre_original="logo.svg",
+        )
+
+    assert resultado == st.DescargaStorage(
+        url_descarga="https://bucket.example.com/signed", es_s3=True
+    )
+    mock_s3.generate_presigned_url.assert_called_once_with(
+        "get_object",
+        Params={
+            "Bucket": "mi-bucket",
+            "Key": "usuario/archivo.svg",
+            "ResponseContentDisposition": 'attachment; filename="logo.svg"',
+            "ResponseContentType": "application/octet-stream",
+        },
+        ExpiresIn=120,
+    )
+
+
+def test_descargar_archivo_s3_sanitiza_nombre_content_disposition():
+    with patch("app.services.storage._obtener_cliente_s3") as mock_get_s3:
+        mock_s3 = mock_get_s3.return_value
+        mock_s3.generate_presigned_url.return_value = "https://bucket.example.com/signed"
+
+        st.descargar_archivo_storage(
+            path_archivo="s3://mi-bucket/usuario/archivo.html",
+            nombre_original='evil"name\r\nX-Test: 1.html',
+        )
+
+    params = mock_s3.generate_presigned_url.call_args.kwargs["Params"]
+    assert params["ResponseContentDisposition"] == (
+        'attachment; filename="evil_nameX-Test: 1.html"; '
+        "filename*=UTF-8''evil%22nameX-Test%3A%201.html"
+    )
+    assert params["ResponseContentType"] == "application/octet-stream"
+
+
+def test_descargar_archivo_s3_nombre_utf8_content_disposition():
+    with patch("app.services.storage._obtener_cliente_s3") as mock_get_s3:
+        mock_s3 = mock_get_s3.return_value
+        mock_s3.generate_presigned_url.return_value = "https://bucket.example.com/signed"
+
+        st.descargar_archivo_storage(
+            path_archivo="s3://mi-bucket/usuario/archivo.html",
+            nombre_original="diseño.html",
+        )
+
+    params = mock_s3.generate_presigned_url.call_args.kwargs["Params"]
+    assert params["ResponseContentDisposition"] == (
+        'attachment; filename="diseo.html"; filename*=UTF-8\'\'dise%C3%B1o.html'
+    )
+    assert params["ResponseContentType"] == "application/octet-stream"
