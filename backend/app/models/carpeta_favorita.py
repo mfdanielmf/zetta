@@ -10,7 +10,7 @@ class CarpetaFavorita(Base):
     __tablename__ = "carpetas_favoritas"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    fecha_favorito = Column(DateTime, default=func.now())
+    fecha_favorito = Column(DateTime(timezone=True), default=func.now())
 
     id_usuario = Column(
         UUID(as_uuid=True),

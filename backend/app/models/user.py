@@ -15,7 +15,7 @@ class User(Base):
     nombre = Column(String(20), nullable=False, unique=True)
     correo = Column(String(120), nullable=False, unique=True)
     contraseña = Column(String, nullable=False)
-    fecha_creacion = Column(DateTime, default=func.now())
+    fecha_creacion = Column(DateTime(timezone=True), default=func.now())
 
     archivos = relationship("File", back_populates="usuario", passive_deletes=True)
     carpetas = relationship("Folder", back_populates="usuario", passive_deletes=True)
