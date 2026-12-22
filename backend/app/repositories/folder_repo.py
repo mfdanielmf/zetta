@@ -12,9 +12,7 @@ from app.models.user import User
 def bloquear_arbol_usuario(usuario: User, db: Session) -> None:
     # Si el usuario pasa 2 peticiones por aquí a la vez, esperamos a que acabe la primera antes de nada
     # para evitar pisarnos los cambios
-    db.query(User.id).filter(User.id == usuario.id).with_for_update(
-        key_share=True
-    ).one()
+    db.query(User.id).filter(User.id == usuario.id).with_for_update(no_key=True).one()
 
 
 def add_folder(carpeta: Folder, db: Session) -> Folder:
