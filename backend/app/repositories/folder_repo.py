@@ -245,7 +245,9 @@ def get_folders_user_raiz_sorted(
     )
 
     if busqueda:
-        query = query.filter(Folder.nombre_original.ilike(f"%{busqueda}%"))
+        query = query.filter(
+            Folder.nombre_original.icontains(busqueda, autoescape=True)
+        )
 
     return query.order_by(Folder.fecha_creacion.desc()).all()
 
@@ -271,7 +273,9 @@ def get_folders_inside_folder_sorted(
     )
 
     if busqueda:
-        query = query.filter(Folder.nombre_original.ilike(f"%{busqueda}%"))
+        query = query.filter(
+            Folder.nombre_original.icontains(busqueda, autoescape=True)
+        )
 
     return query.order_by(Folder.fecha_creacion.desc()).all()
 
@@ -293,7 +297,9 @@ def get_all_folders_trash_raiz_sorted(
     )
 
     if busqueda:
-        query = query.filter(Folder.nombre_original.ilike(f"%{busqueda}%"))
+        query = query.filter(
+            Folder.nombre_original.icontains(busqueda, autoescape=True)
+        )
 
     return query.order_by(Folder.fecha_eliminacion.desc()).all()
 
@@ -323,6 +329,8 @@ def get_folders_inside_folder_trash_sorted(
     )
 
     if busqueda:
-        query = query.filter(Folder.nombre_original.ilike(f"%{busqueda}%"))
+        query = query.filter(
+            Folder.nombre_original.icontains(busqueda, autoescape=True)
+        )
 
     return query.order_by(Folder.fecha_creacion.desc()).all()

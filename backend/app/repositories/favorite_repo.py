@@ -19,7 +19,9 @@ def get_favorite_folders(
     )
 
     if busqueda:
-        query = query.filter(Folder.nombre_original.ilike(f"%{busqueda}%"))
+        query = query.filter(
+            Folder.nombre_original.icontains(busqueda, autoescape=True)
+        )
 
     return query.order_by(CarpetaFavorita.fecha_favorito.desc()).all()
 
@@ -36,7 +38,7 @@ def get_favorite_files(
     )
 
     if busqueda:
-        query = query.filter(File.nombre_original.ilike(f"%{busqueda}%"))
+        query = query.filter(File.nombre_original.icontains(busqueda, autoescape=True))
 
     return query.order_by(ArchivoFavorito.fecha_favorito.desc()).all()
 

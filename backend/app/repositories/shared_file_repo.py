@@ -139,7 +139,7 @@ def get_all_shared_files_raiz_sorted(
 
     if busqueda:
         query = query.join(ArchivoCompartido.archivo).filter(
-            File.nombre_original.ilike(f"%{busqueda}%")
+            File.nombre_original.icontains(busqueda, autoescape=True)
         )
 
     return query.order_by(ArchivoCompartido.fecha_compartido.desc()).all()
@@ -169,7 +169,7 @@ def get_all_received_files_raiz_sorted(
 
     if busqueda:
         query = query.join(ArchivoCompartido.archivo).filter(
-            File.nombre_original.ilike(f"%{busqueda}%")
+            File.nombre_original.icontains(busqueda, autoescape=True)
         )
 
     return query.order_by(ArchivoCompartido.fecha_compartido.desc()).all()

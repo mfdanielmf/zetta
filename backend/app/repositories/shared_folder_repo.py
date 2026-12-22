@@ -141,7 +141,7 @@ def get_all_shared_folders_raiz_sorted(
 
     if busqueda:
         query = query.join(CarpetaCompartida.carpeta).filter(
-            Folder.nombre_original.ilike(f"%{busqueda}%")
+            Folder.nombre_original.icontains(busqueda, autoescape=True)
         )
 
     return query.order_by(CarpetaCompartida.fecha_compartido.desc()).all()
@@ -171,7 +171,7 @@ def get_all_received_folders_raiz_sorted(
 
     if busqueda:
         query = query.join(CarpetaCompartida.carpeta).filter(
-            Folder.nombre_original.ilike(f"%{busqueda}%")
+            Folder.nombre_original.icontains(busqueda, autoescape=True)
         )
 
     return query.order_by(CarpetaCompartida.fecha_compartido.desc()).all()
