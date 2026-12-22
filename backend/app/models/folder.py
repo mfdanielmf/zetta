@@ -13,8 +13,8 @@ class Folder(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     nombre_original = Column(String(100), nullable=False)
     path = Column(String, nullable=False, index=True)
-    fecha_creacion = Column(DateTime, default=func.now())
-    fecha_eliminacion = Column(DateTime, nullable=True, index=True)
+    fecha_creacion = Column(DateTime(timezone=True), default=func.now())
+    fecha_eliminacion = Column(DateTime(timezone=True), nullable=True, index=True)
 
     id_usuario = Column(
         UUID(as_uuid=True), ForeignKey("usuarios.id"), nullable=False, index=True

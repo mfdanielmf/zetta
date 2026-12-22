@@ -10,7 +10,7 @@ class CarpetaCompartida(Base):
     __tablename__ = "carpetas_compartidas"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    fecha_compartido = Column(DateTime, default=func.now())
+    fecha_compartido = Column(DateTime(timezone=True), default=func.now())
 
     id_propietario = Column(
         UUID(as_uuid=True), ForeignKey("usuarios.id"), nullable=False, index=True
