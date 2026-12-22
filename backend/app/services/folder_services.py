@@ -18,7 +18,10 @@ from app.models.folder import Folder
 from app.models.user import User
 from app.repositories import file_repo, folder_repo, shared_folder_repo
 from app.services import storage as st
-from app.utils.path_security import sanear_nombre_archivo_zip
+from app.utils.path_security import (
+    obtener_nombre_unico_zip,
+    sanear_nombre_archivo_zip,
+)
 from app.utils.upload_validation import validar_archivo
 
 UPLOAD_DIR = Path(config.UPLOAD_DIR)
@@ -368,10 +371,21 @@ def descargar_carpeta(
 
 
 def añadir_carpeta_a_zip(
-    zipf: zipfile.ZipFile, carpeta: Folder, path_base: str
+    zipf: zipfile.ZipFile,
+    carpeta: Folder,
+    path_base: str,
+    nombres_usados: set[str] | None = None,
 ) -> None:
+    if nombres_usados is None:
+        nombres_usados = set()
+
     nombre_seguro = sanear_nombre_archivo_zip(carpeta.nombre_original)
-    path_actual: str = f"{path_base}{nombre_seguro}/"
+    path_actual: str = obtener_nombre_unico_zip(
+        nombre=nombre_seguro,
+        path_base=path_base,
+        nombres_usados=nombres_usados,
+        es_carpeta=True,
+    )
 
     # Crear carpeta aunque esté vacía
     zipf.writestr(path_actual, "")
@@ -384,7 +398,11 @@ def añadir_carpeta_a_zip(
         if archivo.fecha_eliminacion is None:
             nombre_archivo_seguro = sanear_nombre_archivo_zip(archivo.nombre_original)
 
-            arcname = f"{path_actual}{nombre_archivo_seguro}"
+            arcname = obtener_nombre_unico_zip(
+                nombre=nombre_archivo_seguro,
+                path_base=path_actual,
+                nombres_usados=nombres_usados,
+            )
 
             if archivo.path.startswith("s3://"):
                 archivos_s3.append((archivo.path, arcname))
@@ -398,7 +416,10 @@ def añadir_carpeta_a_zip(
     for carpeta_anidada in carpeta.carpetas:
         if carpeta_anidada.fecha_eliminacion is None:
             añadir_carpeta_a_zip(
-                zipf=zipf, carpeta=carpeta_anidada, path_base=path_actual
+                zipf=zipf,
+                carpeta=carpeta_anidada,
+                path_base=path_actual,
+                nombres_usados=nombres_usados,
             )
 
 
