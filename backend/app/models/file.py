@@ -28,7 +28,10 @@ class File(Base):
         UUID(as_uuid=True), ForeignKey("usuarios.id"), nullable=False, index=True
     )
     id_carpeta = Column(
-        UUID(as_uuid=True), ForeignKey("carpetas.id"), nullable=True, index=True
+        UUID(as_uuid=True),
+        ForeignKey("carpetas.id", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
     )
 
     usuario = relationship("User", back_populates="archivos", passive_deletes=True)
