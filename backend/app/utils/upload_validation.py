@@ -4,16 +4,23 @@ from fastapi import UploadFile
 
 from app.config import config
 from app.models.exceptions import (
+    NombreInvalidoException,
     TamañoExcedidoException,
     TipoArchivoNoPermitidoException,
 )
+from app.utils.path_security import validar_nombre
 
 
 def validar_archivo(file_upload: UploadFile) -> int:
     """
-    TipoArchivoNoPermitido
+    TipoArchivoNoPermitido, NombreInvalidoException
     """
     nombre: str = file_upload.filename or ""
+
+    try:
+        nombre = validar_nombre(nombre)
+    except ValueError as e:
+        raise NombreInvalidoException(str(e))
 
     extension: str = nombre.rsplit(".", 1)[-1].lower().strip() if "." in nombre else ""
 

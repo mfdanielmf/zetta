@@ -1,13 +1,19 @@
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.schemas.file_schemas import FileBase
+from app.utils.path_security import MAX_LONGITUD_NOMBRE, validar_nombre
 
 
 class FolderRequest(BaseModel):
-    nombre_carpeta: str
+    nombre_carpeta: str = Field(min_length=1, max_length=MAX_LONGITUD_NOMBRE)
+
+    @field_validator("nombre_carpeta", mode="after")
+    @classmethod
+    def validar_nombre_carpeta(cls, v: str) -> str:
+        return validar_nombre(v)
 
 
 class FolderBase(BaseModel):
