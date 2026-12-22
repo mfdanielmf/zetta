@@ -107,7 +107,9 @@ def descargar_archivo(
         id_archivo=id_archivo, usuario=usuario, db=db
     )
 
-    url_descarga, es_s3 = st.descargar_archivo_storage(path_archivo=archivo.path)
+    url_descarga, es_s3 = st.descargar_archivo_storage(
+        path_archivo=archivo.path, nombre_original=archivo.nombre_original
+    )
 
     return DescargaArchivo(
         url_descarga=url_descarga, nombre_original=archivo.nombre_original, es_s3=es_s3
