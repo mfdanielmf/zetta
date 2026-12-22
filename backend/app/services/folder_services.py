@@ -229,12 +229,16 @@ def añadir_carpeta_papelera(
     # Actualizar todas las carpetas con el path del padre
     db.query(Folder).filter(
         Folder.id_usuario == usuario.id,
-        or_(Folder.path == path_padre, Folder.path.like(f"{path_padre}/%")),
+        or_(
+            Folder.path == path_padre,
+            Folder.path.startswith(f"{path_padre}/", autoescape=True),
+        ),
     ).update({Folder.fecha_eliminacion: fecha_actual}, synchronize_session=False)
 
     # Actualizar todos los archivos con el path del padre
     db.query(File).filter(
-        File.id_usuario == usuario.id, File.path.like(f"{path_padre}/%")
+        File.id_usuario == usuario.id,
+        File.path.startswith(f"{path_padre}/", autoescape=True),
     ).update({File.fecha_eliminacion: fecha_actual}, synchronize_session=False)
 
     return folder_repo.update_folder(carpeta=carpeta, db=db)
@@ -255,12 +259,16 @@ def restaurar_carpeta_papelera(id_carpeta: uuid.UUID, usuario: User, db: Session
     # Actualizar todas las carpetas con el path del padre
     db.query(Folder).filter(
         Folder.id_usuario == usuario.id,
-        or_(Folder.path == path_padre, Folder.path.like(f"{path_padre}/%")),
+        or_(
+            Folder.path == path_padre,
+            Folder.path.startswith(f"{path_padre}/", autoescape=True),
+        ),
     ).update({Folder.fecha_eliminacion: None}, synchronize_session=False)
 
     # Actualizar todos los archivos con el path del padre
     db.query(File).filter(
-        File.id_usuario == usuario.id, File.path.like(f"{path_padre}/%")
+        File.id_usuario == usuario.id,
+        File.path.startswith(f"{path_padre}/", autoescape=True),
     ).update({File.fecha_eliminacion: None}, synchronize_session=False)
 
     return folder_repo.update_folder(carpeta=carpeta, db=db)

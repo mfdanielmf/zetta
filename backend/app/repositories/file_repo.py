@@ -217,7 +217,7 @@ def get_files_raiz_sorted(
     )
 
     if busqueda:
-        query = query.filter(File.nombre_original.ilike(f"%{busqueda}%"))
+        query = query.filter(File.nombre_original.icontains(busqueda, autoescape=True))
 
     return query.order_by(File.fecha_creacion.desc()).all()
 
@@ -240,7 +240,7 @@ def get_all_files_in_folder_sorted(
     )
 
     if busqueda:
-        query = query.filter(File.nombre_original.ilike(f"%{busqueda}%"))
+        query = query.filter(File.nombre_original.icontains(busqueda, autoescape=True))
 
     return query.order_by(File.fecha_creacion.desc()).all()
 
@@ -260,7 +260,7 @@ def get_all_files_trash_raiz_sorted(
     )
 
     if busqueda:
-        query = query.filter(File.nombre_original.ilike(f"%{busqueda}%"))
+        query = query.filter(File.nombre_original.icontains(busqueda, autoescape=True))
 
     return query.order_by(File.fecha_eliminacion.desc()).all()
 
@@ -287,6 +287,6 @@ def get_all_files_in_folder_trash_sorted(
     )
 
     if busqueda:
-        query = query.filter(File.nombre_original.ilike(f"%{busqueda}%"))
+        query = query.filter(File.nombre_original.icontains(busqueda, autoescape=True))
 
     return query.order_by(File.fecha_creacion.desc()).all()
