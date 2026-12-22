@@ -403,6 +403,8 @@ def upload_file_to_folder(
         raise HTTPException(404, str(e3))
     except ex.NombreYaUsadoException as e4:
         raise HTTPException(409, str(e4))
+    except ex.NombreInvalidoException as e5:
+        raise HTTPException(400, str(e5))
 
 
 @folder_router.get(

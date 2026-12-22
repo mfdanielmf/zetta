@@ -60,6 +60,10 @@ class NombreYaUsadoException(Exception):
     pass
 
 
+class NombreInvalidoException(Exception):
+    pass
+
+
 class MovimientoInvalidoException(Exception):
     pass
 
