@@ -202,10 +202,7 @@ def _eliminar_path_archivo(path: str) -> None:
 
 def _construir_content_disposition(nombre: str) -> str:
     nombre_limpio = (
-        nombre.replace("\r", "")
-        .replace("\n", "")
-        .replace("/", "_")
-        .replace("\\", "_")
+        nombre.replace("\r", "").replace("\n", "").replace("/", "_").replace("\\", "_")
     )
     nombre_ascii = (
         nombre_limpio.encode("ascii", "ignore").decode("ascii").replace('"', "_")
@@ -216,8 +213,7 @@ def _construir_content_disposition(nombre: str) -> str:
     if nombre_ascii == nombre_limpio:
         return f'attachment; filename="{nombre_ascii}"'
     return (
-        f'attachment; filename="{nombre_ascii}"; '
-        f"filename*=UTF-8''{nombre_codificado}"
+        f"attachment; filename=\"{nombre_ascii}\"; filename*=UTF-8''{nombre_codificado}"
     )
 
 
