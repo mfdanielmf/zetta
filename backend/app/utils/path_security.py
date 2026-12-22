@@ -62,7 +62,7 @@ def obtener_nombre_unico_zip(
         sufijo_carpeta = "/"
     else:
         sufijo_carpeta = ""
-    
+
     candidato = f"{path_base}{nombre}{sufijo_carpeta}"
 
     if candidato not in nombres_usados:
@@ -83,5 +83,5 @@ def obtener_nombre_unico_zip(
             nombres_usados.add(candidato)
 
             return candidato
-            
+
         contador += 1
