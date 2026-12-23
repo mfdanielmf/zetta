@@ -1,6 +1,7 @@
 from uuid import UUID
 
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy import func
+from sqlalchemy.orm import Query, Session, joinedload
 
 from app.models.archivo_compartido import ArchivoCompartido
 from app.models.archivo_favorito import ArchivoFavorito
@@ -117,7 +118,7 @@ def get_all_received_files_raiz_paginados(
 
 def get_all_shared_files_raiz_sorted(
     id_usuario: UUID, db: Session, busqueda: str | None = None
-) -> list[tuple[ArchivoCompartido, bool]]:
+) -> Query:
     exists_favorito = (
         db.query(ArchivoFavorito.id)
         .filter(
@@ -132,22 +133,24 @@ def get_all_shared_files_raiz_sorted(
         .options(
             joinedload(ArchivoCompartido.propietario),
             joinedload(ArchivoCompartido.receptor),
-            joinedload(ArchivoCompartido.archivo),
+            joinedload(ArchivoCompartido.archivo).joinedload(File.usuario),
         )
         .filter_by(id_propietario=id_usuario)
+        .join(ArchivoCompartido.archivo)
     )
 
     if busqueda:
-        query = query.join(ArchivoCompartido.archivo).filter(
-            File.nombre_original.icontains(busqueda, autoescape=True)
-        )
+        query = query.filter(File.nombre_original.icontains(busqueda, autoescape=True))
 
-    return query.order_by(ArchivoCompartido.fecha_compartido.desc()).all()
+    return query.order_by(
+        func.lower(File.nombre_original).asc(),
+        ArchivoCompartido.fecha_compartido.desc(),
+    )
 
 
 def get_all_received_files_raiz_sorted(
     id_usuario: UUID, db: Session, busqueda: str | None = None
-) -> list[tuple[ArchivoCompartido, bool]]:
+) -> Query:
     exists_favorito = (
         db.query(ArchivoFavorito.id)
         .filter(
@@ -162,14 +165,16 @@ def get_all_received_files_raiz_sorted(
         .options(
             joinedload(ArchivoCompartido.propietario),
             joinedload(ArchivoCompartido.receptor),
-            joinedload(ArchivoCompartido.archivo),
+            joinedload(ArchivoCompartido.archivo).joinedload(File.usuario),
         )
         .filter_by(id_receptor=id_usuario)
+        .join(ArchivoCompartido.archivo)
     )
 
     if busqueda:
-        query = query.join(ArchivoCompartido.archivo).filter(
-            File.nombre_original.icontains(busqueda, autoescape=True)
-        )
+        query = query.filter(File.nombre_original.icontains(busqueda, autoescape=True))
 
-    return query.order_by(ArchivoCompartido.fecha_compartido.desc()).all()
+    return query.order_by(
+        func.lower(File.nombre_original).asc(),
+        ArchivoCompartido.fecha_compartido.desc(),
+    )
