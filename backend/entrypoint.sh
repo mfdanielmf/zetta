@@ -1,8 +1,13 @@
 #!/bin/sh
-echo "Ejecutando migraciones"
+set -eu
 
-uv run alembic upgrade head
+echo "Ejecutando migraciones..."
+alembic upgrade head
 
-echo "Migraciones ejecutadas. Iniciando API."
+echo "Migraciones ejecutadas. Iniciando API..."
 
-uv run uvicorn app.main:app --host 0.0.0.0 --port $PORT
+exec uvicorn app.main:app \
+    --host 0.0.0.0 \
+    --port "${PORT:-8080}" \
+    --proxy-headers \
+    --forwarded-allow-ips="${FORWARDED_ALLOW_IPS:-*}"
