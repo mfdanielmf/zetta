@@ -4,6 +4,7 @@ from app.models.archivo_favorito import ArchivoFavorito
 from app.models.carpeta_favorita import CarpetaFavorita
 from app.models.user import User
 from app.repositories import favorite_repo
+from app.utils.pagination import paginar_consultas
 
 
 def obtener_items_favoritos(
@@ -11,17 +12,16 @@ def obtener_items_favoritos(
 ) -> tuple[int, list[CarpetaFavorita | ArchivoFavorito]]:
     offset: int = (pagina - 1) * limite
 
-    carpetas: list[CarpetaFavorita] = favorite_repo.get_favorite_folders(
+    primera_query = favorite_repo.get_favorite_folders(
         id_usuario=usuario.id, db=db, busqueda=busqueda
     )
-    archivos: list[ArchivoFavorito] = favorite_repo.get_favorite_files(
+    segunda_query = favorite_repo.get_favorite_files(
         id_usuario=usuario.id, db=db, busqueda=busqueda
     )
 
-    items: list[CarpetaFavorita | ArchivoFavorito] = carpetas + archivos
-
-    total: int = len(items)
-
-    items_paginados = items[offset : offset + limite]
-
-    return total, items_paginados
+    return paginar_consultas(
+        primera=primera_query,
+        segunda=segunda_query,
+        offset=offset,
+        limite=limite,
+    )

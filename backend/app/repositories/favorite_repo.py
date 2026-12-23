@@ -1,5 +1,7 @@
-from sqlalchemy import UUID
-from sqlalchemy.orm import Session
+from uuid import UUID
+
+from sqlalchemy import func
+from sqlalchemy.orm import Query, Session, joinedload
 
 from app.models.archivo_favorito import ArchivoFavorito
 from app.models.carpeta_favorita import CarpetaFavorita
@@ -9,9 +11,13 @@ from app.models.folder import Folder
 
 def get_favorite_folders(
     id_usuario: UUID, db: Session, busqueda: str | None = None
-) -> list[CarpetaFavorita]:
+) -> Query[CarpetaFavorita]:
     query = (
         db.query(CarpetaFavorita)
+        .options(
+            joinedload(CarpetaFavorita.usuario),
+            joinedload(CarpetaFavorita.carpeta).joinedload(Folder.usuario),
+        )
         .join(Folder)
         .filter(
             CarpetaFavorita.id_usuario == id_usuario, Folder.fecha_eliminacion == None
@@ -23,14 +29,21 @@ def get_favorite_folders(
             Folder.nombre_original.icontains(busqueda, autoescape=True)
         )
 
-    return query.order_by(CarpetaFavorita.fecha_favorito.desc()).all()
+    return query.order_by(
+        func.lower(Folder.nombre_original).asc(),
+        CarpetaFavorita.fecha_favorito.desc(),
+    )
 
 
 def get_favorite_files(
     id_usuario: UUID, db: Session, busqueda: str | None = None
-) -> list[ArchivoFavorito]:
+) -> Query[ArchivoFavorito]:
     query = (
         db.query(ArchivoFavorito)
+        .options(
+            joinedload(ArchivoFavorito.usuario),
+            joinedload(ArchivoFavorito.archivo).joinedload(File.usuario),
+        )
         .join(File)
         .filter(
             ArchivoFavorito.id_usuario == id_usuario, File.fecha_eliminacion == None
@@ -40,7 +53,10 @@ def get_favorite_files(
     if busqueda:
         query = query.filter(File.nombre_original.icontains(busqueda, autoescape=True))
 
-    return query.order_by(ArchivoFavorito.fecha_favorito.desc()).all()
+    return query.order_by(
+        func.lower(File.nombre_original).asc(),
+        ArchivoFavorito.fecha_favorito.desc(),
+    )
 
 
 def get_favorite_folder_user_by_folder_id(

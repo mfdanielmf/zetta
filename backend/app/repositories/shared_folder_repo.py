@@ -1,6 +1,7 @@
 from uuid import UUID
 
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy import func
+from sqlalchemy.orm import Query, Session, joinedload
 
 from app.models.carpeta_compartida import CarpetaCompartida
 from app.models.carpeta_favorita import CarpetaFavorita
@@ -119,7 +120,7 @@ def get_all_received_folders_raiz_paginadas(
 
 def get_all_shared_folders_raiz_sorted(
     id_usuario: UUID, db: Session, busqueda: str | None = None
-) -> list[tuple[CarpetaCompartida, bool]]:
+) -> Query:
     exists_favorito = (
         db.query(CarpetaFavorita.id)
         .filter(
@@ -134,22 +135,26 @@ def get_all_shared_folders_raiz_sorted(
         .options(
             joinedload(CarpetaCompartida.propietario),
             joinedload(CarpetaCompartida.receptor),
-            joinedload(CarpetaCompartida.carpeta),
+            joinedload(CarpetaCompartida.carpeta).joinedload(Folder.usuario),
         )
         .filter_by(id_propietario=id_usuario)
+        .join(CarpetaCompartida.carpeta)
     )
 
     if busqueda:
-        query = query.join(CarpetaCompartida.carpeta).filter(
+        query = query.filter(
             Folder.nombre_original.icontains(busqueda, autoescape=True)
         )
 
-    return query.order_by(CarpetaCompartida.fecha_compartido.desc()).all()
+    return query.order_by(
+        func.lower(Folder.nombre_original).asc(),
+        CarpetaCompartida.fecha_compartido.desc(),
+    )
 
 
 def get_all_received_folders_raiz_sorted(
     id_usuario: UUID, db: Session, busqueda: str | None = None
-) -> list[tuple[CarpetaCompartida, bool]]:
+) -> Query:
     exists_favorito = (
         db.query(CarpetaFavorita.id)
         .filter(
@@ -164,14 +169,18 @@ def get_all_received_folders_raiz_sorted(
         .options(
             joinedload(CarpetaCompartida.propietario),
             joinedload(CarpetaCompartida.receptor),
-            joinedload(CarpetaCompartida.carpeta),
+            joinedload(CarpetaCompartida.carpeta).joinedload(Folder.usuario),
         )
         .filter_by(id_receptor=id_usuario)
+        .join(CarpetaCompartida.carpeta)
     )
 
     if busqueda:
-        query = query.join(CarpetaCompartida.carpeta).filter(
+        query = query.filter(
             Folder.nombre_original.icontains(busqueda, autoescape=True)
         )
 
-    return query.order_by(CarpetaCompartida.fecha_compartido.desc()).all()
+    return query.order_by(
+        func.lower(Folder.nombre_original).asc(),
+        CarpetaCompartida.fecha_compartido.desc(),
+    )

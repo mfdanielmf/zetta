@@ -17,6 +17,7 @@ from app.repositories import (
     shared_folder_repo,
 )
 from app.services import folder_services, storage
+from app.utils.pagination import paginar_consultas
 
 
 def mover_item(
@@ -134,20 +135,19 @@ def obtener_items_raiz_paginados(
 ) -> tuple[int, list[tuple[Folder, bool] | tuple[File, bool]]]:
     offset: int = (pagina - 1) * limite
 
-    carpetas: list[tuple[Folder, bool]] = folder_repo.get_folders_user_raiz_sorted(
+    primera_query = folder_repo.get_folders_user_raiz_sorted(
         id_usuario=usuario.id, db=db, busqueda=busqueda
     )
-    archivos: list[tuple[File, bool]] = file_repo.get_files_raiz_sorted(
+    segunda_query = file_repo.get_files_raiz_sorted(
         id_usuario=usuario.id, db=db, busqueda=busqueda
     )
 
-    items: list[tuple[Folder, bool] | tuple[File, bool]] = carpetas + archivos
-
-    total: int = len(items)
-
-    items_paginados = items[offset : offset + limite]
-
-    return total, items_paginados
+    return paginar_consultas(
+        primera=primera_query,
+        segunda=segunda_query,
+        offset=offset,
+        limite=limite,
+    )
 
 
 def obtener_items_carpeta_paginados(
@@ -167,20 +167,19 @@ def obtener_items_carpeta_paginados(
         id_carpeta=id_carpeta, usuario=usuario, db=db
     )
 
-    carpetas: list[tuple[Folder, bool]] = folder_repo.get_folders_inside_folder_sorted(
+    primera_query = folder_repo.get_folders_inside_folder_sorted(
         id_carpeta=id_carpeta, id_usuario=usuario.id, db=db, busqueda=busqueda
     )
-    archivos: list[tuple[File, bool]] = file_repo.get_all_files_in_folder_sorted(
+    segunda_query = file_repo.get_all_files_in_folder_sorted(
         id_carpeta=id_carpeta, id_usuario=usuario.id, db=db, busqueda=busqueda
     )
 
-    items: list[tuple[Folder, bool] | tuple[File, bool]] = carpetas + archivos
-
-    total: int = len(items)
-
-    items_paginados = items[offset : offset + limite]
-
-    return total, items_paginados
+    return paginar_consultas(
+        primera=primera_query,
+        segunda=segunda_query,
+        offset=offset,
+        limite=limite,
+    )
 
 
 def obtener_items_papelera_paginados(
@@ -188,20 +187,19 @@ def obtener_items_papelera_paginados(
 ) -> tuple[int, list[Folder | File]]:
     offset: int = (pagina - 1) * limite
 
-    carpetas: list[Folder] = folder_repo.get_all_folders_trash_raiz_sorted(
+    primera_query = folder_repo.get_all_folders_trash_raiz_sorted(
         id_usuario=usuario.id, db=db, busqueda=busqueda
     )
-    archivos: list[File] = file_repo.get_all_files_trash_raiz_sorted(
+    segunda_query = file_repo.get_all_files_trash_raiz_sorted(
         id_usuario=usuario.id, db=db, busqueda=busqueda
     )
 
-    items: list[Folder | File] = carpetas + archivos
-
-    total: int = len(items)
-
-    items_paginados = items[offset : offset + limite]
-
-    return total, items_paginados
+    return paginar_consultas(
+        primera=primera_query,
+        segunda=segunda_query,
+        offset=offset,
+        limite=limite,
+    )
 
 
 def obtener_items_carpeta_papelera_paginados(
@@ -221,20 +219,19 @@ def obtener_items_carpeta_papelera_paginados(
         id_carpeta=id_carpeta, usuario=usuario, db=db
     )
 
-    carpetas: list[Folder] = folder_repo.get_folders_inside_folder_trash_sorted(
+    primera_query = folder_repo.get_folders_inside_folder_trash_sorted(
         id_carpeta=id_carpeta, id_usuario=usuario.id, db=db, busqueda=busqueda
     )
-    archivos: list[File] = file_repo.get_all_files_in_folder_trash_sorted(
+    segunda_query = file_repo.get_all_files_in_folder_trash_sorted(
         id_carpeta=id_carpeta, id_usuario=usuario.id, db=db, busqueda=busqueda
     )
 
-    items: list[Folder | File] = carpetas + archivos
-
-    total: int = len(items)
-
-    items_paginados = items[offset : offset + limite]
-
-    return total, items_paginados
+    return paginar_consultas(
+        primera=primera_query,
+        segunda=segunda_query,
+        offset=offset,
+        limite=limite,
+    )
 
 
 def obtener_items_compartidos_paginados(
@@ -242,26 +239,19 @@ def obtener_items_compartidos_paginados(
 ) -> tuple[int, list[tuple[CarpetaCompartida, bool] | tuple[ArchivoCompartido, bool]]]:
     offset: int = (pagina - 1) * limite
 
-    carpetas: list[tuple[CarpetaCompartida, bool]] = (
-        shared_folder_repo.get_all_shared_folders_raiz_sorted(
-            id_usuario=usuario.id, db=db, busqueda=busqueda
-        )
+    primera_query = shared_folder_repo.get_all_shared_folders_raiz_sorted(
+        id_usuario=usuario.id, db=db, busqueda=busqueda
     )
-    archivos: list[tuple[ArchivoCompartido, bool]] = (
-        shared_file_repo.get_all_shared_files_raiz_sorted(
-            id_usuario=usuario.id, db=db, busqueda=busqueda
-        )
+    segunda_query = shared_file_repo.get_all_shared_files_raiz_sorted(
+        id_usuario=usuario.id, db=db, busqueda=busqueda
     )
 
-    items: list[tuple[CarpetaCompartida, bool] | tuple[ArchivoCompartido, bool]] = (
-        carpetas + archivos
+    return paginar_consultas(
+        primera=primera_query,
+        segunda=segunda_query,
+        offset=offset,
+        limite=limite,
     )
-
-    total: int = len(items)
-
-    items_paginados = items[offset : offset + limite]
-
-    return total, items_paginados
 
 
 def obtener_items_recibidos_paginados(
@@ -269,23 +259,16 @@ def obtener_items_recibidos_paginados(
 ) -> tuple[int, list[tuple[CarpetaCompartida, bool] | tuple[ArchivoCompartido, bool]]]:
     offset: int = (pagina - 1) * limite
 
-    carpetas: list[tuple[CarpetaCompartida, bool]] = (
-        shared_folder_repo.get_all_received_folders_raiz_sorted(
-            id_usuario=usuario.id, db=db, busqueda=busqueda
-        )
+    primera_query = shared_folder_repo.get_all_received_folders_raiz_sorted(
+        id_usuario=usuario.id, db=db, busqueda=busqueda
     )
-    archivos: list[tuple[ArchivoCompartido, bool]] = (
-        shared_file_repo.get_all_received_files_raiz_sorted(
-            id_usuario=usuario.id, db=db, busqueda=busqueda
-        )
+    segunda_query = shared_file_repo.get_all_received_files_raiz_sorted(
+        id_usuario=usuario.id, db=db, busqueda=busqueda
     )
 
-    items: list[tuple[CarpetaCompartida, bool] | tuple[ArchivoCompartido, bool]] = (
-        carpetas + archivos
+    return paginar_consultas(
+        primera=primera_query,
+        segunda=segunda_query,
+        offset=offset,
+        limite=limite,
     )
-
-    total: int = len(items)
-
-    items_paginados = items[offset : offset + limite]
-
-    return total, items_paginados
