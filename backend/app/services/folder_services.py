@@ -12,6 +12,7 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.config import config
+from app.core.logging_config import logger
 from app.models import exceptions as ex
 from app.models.file import File
 from app.models.folder import Folder
@@ -118,51 +119,85 @@ def obtener_carpetas_papelera_raiz(usuario: User, db: Session) -> list[Folder]:
     return folder_repo.get_all_folders_trash_raiz(id_usuario=usuario.id, db=db)
 
 
-def guardar_archivo_carpeta(
-    id_carpeta: uuid.UUID, file_upload: UploadFile, db: Session, usuario: User
-) -> File:
+def guardar_archivos_carpeta(
+    id_carpeta: uuid.UUID, file_uploads: list[UploadFile], db: Session, usuario: User
+) -> list[File]:
     """
     TamañoExcedidoException, CarpetaNoEncontradaException, NombreYaUsadoException,
-    TipoArchivoNoPermitidoException
+    TipoArchivoNoPermitidoException, NombreInvalidoException
     """
-    tamano = validar_archivo(file_upload)
+    archivos_preparados: list[tuple[UploadFile, int, str]] = []
+    nombres_en_lote: set[str] = set()
+
+    # Validar todo el lote antes de adquirir el bloqueo o escribir en storage/BD.
+    for file_upload in file_uploads:
+        tamano = validar_archivo(file_upload)
+        nombre_original: str = file_upload.filename
+
+        if nombre_original in nombres_en_lote:
+            raise ex.NombreYaUsadoException(
+                f"Ya existe un archivo con el nombre '{nombre_original}' en el lote"
+            )
+
+        nombres_en_lote.add(nombre_original)
+        archivos_preparados.append((file_upload, tamano, nombre_original))
+
     folder_repo.bloquear_arbol_usuario(usuario=usuario, db=db)
 
     carpeta: Folder = obtener_carpeta_usuario_id(
         id_carpeta=id_carpeta, usuario=usuario, db=db
     )
 
-    file_db: File | None = file_repo.get_file_by_name_in_folder(
-        nombre_original=file_upload.filename,
-        id_carpeta=carpeta.id,
-        usuario=usuario,
-        db=db,
-    )
+    for _, _, nombre_original in archivos_preparados:
+        if file_repo.get_file_by_name_in_folder(
+            nombre_original=nombre_original,
+            id_carpeta=carpeta.id,
+            usuario=usuario,
+            db=db,
+        ):
+            raise ex.NombreYaUsadoException(
+                f"Ya existe un archivo con el nombre '{nombre_original}' en la carpeta '{carpeta.nombre_original}'"
+            )
 
-    if file_db:
-        raise ex.NombreYaUsadoException(
-            f"Ya existe un archivo con el nombre '{file_upload.filename}' en la carpeta '{carpeta.nombre_original}'"
-        )
+    archivos_creados: list[File] = []
+    try:
+        for file_upload, tamano, nombre_original in archivos_preparados:
+            id_file: uuid.UUID = uuid.uuid4()
 
-    id_file: uuid.UUID = uuid.uuid4()
-    nombre_original = file_upload.filename
+            file_path = st.guardar_en_carpeta(
+                file_upload=file_upload, id_archivo=id_file, carpeta=carpeta
+            )
 
-    file_path = st.guardar_en_carpeta(
-        file_upload=file_upload, id_archivo=id_file, carpeta=carpeta
-    )
+            archivo: File = File(
+                id=id_file,
+                nombre_original=nombre_original,
+                path=str(file_path),
+                id_usuario=usuario.id,
+                tamaño_bytes=tamano,
+                id_carpeta=id_carpeta,
+            )
 
-    archivo: File = File(
-        id=id_file,
-        nombre_original=nombre_original,
-        path=str(file_path),
-        id_usuario=usuario.id,
-        tamaño_bytes=tamano,
-        id_carpeta=id_carpeta,
-    )
+            archivos_creados.append(archivo)
+            db.add(archivo)
 
-    archivo_guardado: File = file_repo.insert_file_db(archivo=archivo, db=db)
+        db.commit()
+    except Exception:
+        db.rollback()
 
-    return archivo_guardado
+        for archivo in archivos_creados:
+            try:
+                st.eliminar_archivo_storage(archivo=archivo)
+            except ex.EliminarDiscoException:
+                logger.exception(
+                    "No se pudo limpiar el archivo huérfano '%s' en storage tras error en subida",
+                    archivo.path,
+                )
+        raise
+
+    for archivo in archivos_creados:
+        db.refresh(archivo)
+
+    return archivos_creados
 
 
 def crear_carpeta_anidada(
