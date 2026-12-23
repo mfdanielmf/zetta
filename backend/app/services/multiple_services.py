@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
+from app.config import config
 from app.models import exceptions as ex
 from app.models.archivo_compartido import ArchivoCompartido
 from app.models.archivo_favorito import ArchivoFavorito
@@ -282,8 +283,35 @@ def descargar_multiples_items(
     items: list[multiple_schemas.ItemMultipleRequest], usuario: User, db: Session
 ) -> str:
     """
-    ArchivoNoEncontradoException, CarpetaNoEncontradaException
+    ArchivoNoEncontradoException, CarpetaNoEncontradaException, TamañoZipExcedidoException
     """
+    elementos_validados: list[tuple[str, File | Folder]] = []
+    total_bytes = 0
+
+    for item in items:
+        if item.tipo == "archivo":
+            archivo: File = file_services.obtener_archivo_permisos(
+                id_archivo=item.id, usuario=usuario, db=db
+            )
+
+            if archivo.tamaño_bytes:
+                total_bytes += archivo.tamaño_bytes
+
+            elementos_validados.append(("archivo", archivo))
+        else:
+            carpeta: Folder = folder_services.obtener_carpeta_usuario_permisos(
+                id_carpeta=item.id, usuario=usuario, db=db
+            )
+
+            total_bytes += folder_repo.get_tamano_total_carpeta(carpeta=carpeta, db=db)
+
+            elementos_validados.append(("carpeta", carpeta))
+
+    if total_bytes > config.ZIP_TAMANO_LIMITE:
+        raise ex.TamañoZipExcedidoException(
+            "El tamaño total de los elementos seleccionados supera el límite permitido para generar el ZIP"
+        )
+
     fd, zip_path = tempfile.mkstemp(suffix=".zip")
     os.close(fd)
 
@@ -292,12 +320,9 @@ def descargar_multiples_items(
             archivos_s3: list[tuple[str, str]] = []
             nombres_usados: set[str] = set()
 
-            for item in items:
-                if item.tipo == "archivo":
-                    archivo: File = file_services.obtener_archivo_permisos(
-                        id_archivo=item.id, usuario=usuario, db=db
-                    )
-
+            for tipo, elemento in elementos_validados:
+                if tipo == "archivo":
+                    archivo = elemento
                     nombre_seguro = sanear_nombre_archivo_zip(archivo.nombre_original)
 
                     if archivo.path.startswith("s3://"):
@@ -316,10 +341,7 @@ def descargar_multiples_items(
                         zipf.write(archivo.path, arcname=arcname)
 
                 else:
-                    carpeta: Folder = folder_services.obtener_carpeta_usuario_permisos(
-                        id_carpeta=item.id, usuario=usuario, db=db
-                    )
-
+                    carpeta = elemento
                     folder_services.añadir_carpeta_a_zip(
                         zipf=zipf,
                         carpeta=carpeta,

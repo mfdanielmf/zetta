@@ -170,6 +170,8 @@ def download_multiple_items_zip(
         raise HTTPException(status_code=404, detail=str(e))
     except ex.CarpetaNoEncontradaException as e:
         raise HTTPException(status_code=404, detail=str(e))
+    except ex.TamañoZipExcedidoException as e:
+        raise HTTPException(status_code=413, detail=str(e))
     except Exception:
         raise HTTPException(
             status_code=500, detail="Error interno al descargar los items"

@@ -5,6 +5,7 @@ from sqlalchemy.orm import Query, Session, aliased, joinedload
 
 from app.models.carpeta_compartida import CarpetaCompartida
 from app.models.carpeta_favorita import CarpetaFavorita
+from app.models.file import File
 from app.models.folder import Folder
 from app.models.user import User
 
@@ -350,3 +351,20 @@ def get_folders_inside_folder_trash_sorted(
     return query.order_by(
         func.lower(Folder.nombre_original).asc(), Folder.fecha_creacion.desc()
     )
+
+
+def get_tamano_total_carpeta(carpeta: Folder, db: Session) -> int:
+    resultado = (
+        db.query(func.sum(File.tamaño_bytes))
+        .filter(
+            File.id_usuario == carpeta.id_usuario,
+            File.fecha_eliminacion == None,
+            File.path.startswith(f"{carpeta.path}/", autoescape=True),
+        )
+        .first()
+    )
+
+    if resultado and resultado[0]:
+        return int(resultado[0])
+
+    return 0

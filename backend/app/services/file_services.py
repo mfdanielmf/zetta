@@ -12,7 +12,7 @@ from app.models import exceptions as ex
 from app.models.file import File
 from app.models.folder import Folder
 from app.models.user import User
-from app.repositories import file_repo, shared_file_repo
+from app.repositories import file_repo, folder_repo, shared_file_repo
 from app.services import folder_services
 from app.services import storage as st
 from app.utils.upload_validation import validar_archivo
@@ -67,7 +67,8 @@ def guardar_archivos(
     file_uploads: list[UploadFile], db: Session, usuario: User
 ) -> list[File]:
     """
-    TamañoExcedidoException, NombreYaUsadoException, TipoArchivoNoPermitidoException, NombreInvalidoException
+    TamañoExcedidoException, CuotaExcedidaException, NombreYaUsadoException,
+    TipoArchivoNoPermitidoException, NombreInvalidoException
     """
     archivos_preparados: list[tuple[UploadFile, int, str]] = []
     nombres_en_lote: set[str] = set()
@@ -77,16 +78,34 @@ def guardar_archivos(
         tamano = validar_archivo(file_upload)
         nombre_original: str = file_upload.filename
 
-        # Si hay un archivo con el mismo nombre en el lote o en la raiz (no tiene id_carpeta), salimos.
-        if nombre_original in nombres_en_lote or file_repo.get_file_by_name_in_folder(
-            nombre_original=nombre_original, usuario=usuario, db=db
-        ):
+        if nombre_original in nombres_en_lote:
             raise ex.NombreYaUsadoException(
                 f"Ya hay un archivo con el nombre '{nombre_original}'. Cambia el nombre"
             )
 
         nombres_en_lote.add(nombre_original)
         archivos_preparados.append((file_upload, tamano, nombre_original))
+
+    folder_repo.bloquear_arbol_usuario(usuario=usuario, db=db)
+
+    for _, _, nombre_original in archivos_preparados:
+        if file_repo.get_file_by_name_in_folder(
+            nombre_original=nombre_original, usuario=usuario, db=db
+        ):
+            raise ex.NombreYaUsadoException(
+                f"Ya hay un archivo con el nombre '{nombre_original}'. Cambia el nombre"
+            )
+
+    tamano_total_lote = 0
+    for _, tamano, _ in archivos_preparados:
+        tamano_total_lote += tamano
+
+    espacio_usado = file_repo.get_espacio_usado_usuario(id_usuario=usuario.id, db=db)
+
+    if espacio_usado + tamano_total_lote > config.CUOTA_USUARIO_BYTES:
+        raise ex.CuotaExcedidaException(
+            "Has excedido tu cuota máxima de almacenamiento"
+        )
 
     archivos_creados: list[File] = []
     try:

@@ -86,6 +86,8 @@ def upload_file(
         }
     except ex.TamañoExcedidoException as e1:
         raise HTTPException(413, str(e1))
+    except ex.CuotaExcedidaException as e1:
+        raise HTTPException(413, str(e1))
     except ex.TipoArchivoNoPermitidoException as e2:
         raise HTTPException(415, str(e2))
     except ex.NombreInvalidoException as e3:

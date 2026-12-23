@@ -28,6 +28,11 @@ class File(Base):
             postgresql_where=text("fecha_eliminacion IS NULL"),
             postgresql_nulls_not_distinct=True,
         ),
+        Index(
+            "ix_archivos_usuario_tamano",
+            "id_usuario",
+            postgresql_include=["tamaño_bytes"],
+        ),
     )
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)

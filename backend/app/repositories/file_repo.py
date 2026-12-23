@@ -306,3 +306,15 @@ def get_all_files_in_folder_trash_sorted(
     return query.order_by(
         func.lower(File.nombre_original).asc(), File.fecha_creacion.desc()
     )
+
+
+def get_espacio_usado_usuario(id_usuario: uuid.UUID, db: Session) -> int:
+    resultado = (
+        db.query(func.sum(File.tamaño_bytes))
+        .filter(File.id_usuario == id_usuario)
+        .first()
+    )
+    if resultado and resultado[0]:
+        return int(resultado[0])
+
+    return 0

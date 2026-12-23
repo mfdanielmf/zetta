@@ -21,6 +21,14 @@ class TamañoExcedidoException(Exception):
     pass
 
 
+class CuotaExcedidaException(Exception):
+    pass
+
+
+class TamañoZipExcedidoException(Exception):
+    pass
+
+
 class TipoArchivoNoPermitidoException(Exception):
     pass
 
