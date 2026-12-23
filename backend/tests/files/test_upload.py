@@ -1,13 +1,12 @@
 import io
 import uuid
-from unittest.mock import AsyncMock, patch
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
 from app.main import app
 from app.middleware.auth_middleware import get_current_user
 from app.models.exceptions import (
-    IdYaUsadaException,
     NombreYaUsadoException,
     TamañoExcedidoException,
     TipoArchivoNoPermitidoException,
@@ -35,8 +34,8 @@ def test_subir_archivo():
         usuario=usuario_falso
     )
 
-    with patch("app.routes.file_routes.file_services.guardar_archivo") as mock_guardar:
-        mock_guardar.return_value = archivo_falso
+    with patch("app.routes.file_routes.file_services.guardar_archivos") as mock_guardar:
+        mock_guardar.return_value = [archivo_falso]
 
         response = client.post("/api/files", files={
             "file_upload": ("test.txt", io.BytesIO(b"Test"), "text/plain")
@@ -91,8 +90,8 @@ def test_subir_varios_archivos():
 
     archivos_falsos = [archivo_falso, archivo_falso2]
 
-    with patch("app.routes.file_routes.file_services.guardar_archivo") as mock_guardar:
-        mock_guardar.side_effect = archivos_falsos
+    with patch("app.routes.file_routes.file_services.guardar_archivos") as mock_guardar:
+        mock_guardar.return_value = archivos_falsos
 
         response = client.post("/api/files", files=[
             ("file_upload", ("test1.txt", io.BytesIO(b"Test1"), "text/plain")),
@@ -115,7 +114,7 @@ def test_subir_varios_archivos():
 def test_subir_archivo_nombre_usado():
     app.dependency_overrides[get_current_user] = override_get_current_user
 
-    with patch("app.routes.file_routes.file_services.guardar_archivo") as mock_guardar:
+    with patch("app.routes.file_routes.file_services.guardar_archivos") as mock_guardar:
         mock_guardar.side_effect = NombreYaUsadoException(
             "Ya hay un archivo con ese nombre")
 
@@ -132,7 +131,7 @@ def test_subir_archivo_nombre_usado():
 def test_subir_archivo_tamaño_excedido():
     app.dependency_overrides[get_current_user] = override_get_current_user
 
-    with patch("app.routes.file_routes.file_services.guardar_archivo") as mock_guardar:
+    with patch("app.routes.file_routes.file_services.guardar_archivos") as mock_guardar:
         mock_guardar.side_effect = TamañoExcedidoException(
             "Has excedido el tamaño máximo de subida")
 
@@ -150,7 +149,7 @@ def test_subir_archivo_tamaño_excedido():
 def test_subir_archivo_tipo_no_permitido():
     app.dependency_overrides[get_current_user] = override_get_current_user
 
-    with patch("app.routes.file_routes.file_services.guardar_archivo") as mock_guardar:
+    with patch("app.routes.file_routes.file_services.guardar_archivos") as mock_guardar:
         mock_guardar.side_effect = TipoArchivoNoPermitidoException(
             "Extensión '.exe' no permitida")
 

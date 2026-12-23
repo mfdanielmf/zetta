@@ -7,6 +7,7 @@ from fastapi import UploadFile
 from sqlalchemy.orm import Session
 
 from app.config import config
+from app.core.logging_config import logger
 from app.models import exceptions as ex
 from app.models.file import File
 from app.models.folder import Folder
@@ -62,39 +63,69 @@ def obtener_archivos_papelera_raiz(usuario: User, db: Session) -> list[File]:
     return file_repo.get_all_files_trash_raiz(id_usuario=usuario.id, db=db)
 
 
-def guardar_archivo(file_upload: UploadFile, db: Session, usuario: User) -> File:
+def guardar_archivos(
+    file_uploads: list[UploadFile], db: Session, usuario: User
+) -> list[File]:
     """
-    TamañoExcedidoException, NombreYaUsadoException, TipoArchivoNoPermitidoException
+    TamañoExcedidoException, NombreYaUsadoException, TipoArchivoNoPermitidoException, NombreInvalidoException
     """
-    tamano = validar_archivo(file_upload)
+    archivos_preparados: list[tuple[UploadFile, int, str]] = []
+    nombres_en_lote: set[str] = set()
 
-    nombre_original: str = file_upload.filename
+    # Validar todo el lote antes de escribir en storage o en BD.
+    for file_upload in file_uploads:
+        tamano = validar_archivo(file_upload)
+        nombre_original: str = file_upload.filename
 
-    # Si hay un archivo con el mismo nombre en la raiz (no tiene id_carpeta), salimos
-    if file_repo.get_file_by_name_in_folder(
-        nombre_original=nombre_original, usuario=usuario, db=db
-    ):
-        raise ex.NombreYaUsadoException(
-            f"Ya hay un archivo con el nombre '{nombre_original}'. Cambia el nombre"
-        )
+        # Si hay un archivo con el mismo nombre en el lote o en la raiz (no tiene id_carpeta), salimos.
+        if nombre_original in nombres_en_lote or file_repo.get_file_by_name_in_folder(
+            nombre_original=nombre_original, usuario=usuario, db=db
+        ):
+            raise ex.NombreYaUsadoException(
+                f"Ya hay un archivo con el nombre '{nombre_original}'. Cambia el nombre"
+            )
 
-    id_archivo = uuid.uuid4()
+        nombres_en_lote.add(nombre_original)
+        archivos_preparados.append((file_upload, tamano, nombre_original))
 
-    ruta_guardado = st.guardar(
-        file_upload=file_upload, id_archivo=id_archivo, usuario=usuario
-    )
+    archivos_creados: list[File] = []
+    try:
+        for file_upload, tamano, nombre_original in archivos_preparados:
+            id_archivo = uuid.uuid4()
 
-    archivo: File = File(
-        id=id_archivo,
-        nombre_original=nombre_original,
-        path=str(ruta_guardado),
-        id_usuario=usuario.id,
-        tamaño_bytes=tamano,
-    )
+            ruta_guardado = st.guardar(
+                file_upload=file_upload, id_archivo=id_archivo, usuario=usuario
+            )
 
-    archivo_db: File = file_repo.insert_file_db(archivo=archivo, db=db)
+            archivo = File(
+                id=id_archivo,
+                nombre_original=nombre_original,
+                path=str(ruta_guardado),
+                id_usuario=usuario.id,
+                tamaño_bytes=tamano,
+            )
 
-    return archivo_db
+            archivos_creados.append(archivo)
+            db.add(archivo)
+
+        db.commit()
+    except Exception:
+        db.rollback()
+
+        for archivo in archivos_creados:
+            try:
+                st.eliminar_archivo_storage(archivo=archivo)
+            except ex.EliminarDiscoException:
+                logger.exception(
+                    "No se pudo limpiar el archivo huérfano '%s' en storage tras error en subida",
+                    archivo.path,
+                )
+        raise
+
+    for archivo in archivos_creados:
+        db.refresh(archivo)
+
+    return archivos_creados
 
 
 def descargar_archivo(
