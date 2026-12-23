@@ -6,8 +6,10 @@ from sqlalchemy import (
     Column,
     DateTime,
     ForeignKey,
+    Index,
     String,
     func,
+    text,
 )
 from sqlalchemy.orm import relationship
 
@@ -16,6 +18,17 @@ from app.database.db import Base
 
 class File(Base):
     __tablename__ = "archivos"
+    __table_args__ = (
+        Index(
+            "uq_archivos_usuario_carpeta_nombre_activo",
+            "id_usuario",
+            "id_carpeta",
+            "nombre_original",
+            unique=True,
+            postgresql_where=text("fecha_eliminacion IS NULL"),
+            postgresql_nulls_not_distinct=True,
+        ),
+    )
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     nombre_original = Column(String(100), nullable=False)
