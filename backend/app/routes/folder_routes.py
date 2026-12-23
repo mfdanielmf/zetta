@@ -372,12 +372,9 @@ def upload_file_to_folder(
     usuario: User = Depends(get_current_user),
 ):
     try:
-        archivos: list[File] = []
-        for file in file_upload:
-            archivo_db: File = folder_services.guardar_archivo_carpeta(
-                id_carpeta=id_carpeta, file_upload=file, db=db, usuario=usuario
-            )
-            archivos.append(archivo_db)
+        archivos: list[File] = folder_services.guardar_archivos_carpeta(
+            id_carpeta=id_carpeta, file_uploads=file_upload, db=db, usuario=usuario
+        )
 
         return {
             "msg": "Archivos subidos correctamente",
