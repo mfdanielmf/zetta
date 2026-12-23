@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import UUID, Column, DateTime, ForeignKey, func
+from sqlalchemy import UUID, Column, DateTime, ForeignKey, UniqueConstraint, func
 from sqlalchemy.orm import relationship
 
 from app.database.db import Base
@@ -8,6 +8,13 @@ from app.database.db import Base
 
 class CarpetaCompartida(Base):
     __tablename__ = "carpetas_compartidas"
+    __table_args__ = (
+        UniqueConstraint(
+            "id_carpeta",
+            "id_receptor",
+            name="uq_carpetas_compartidas_carpeta_receptor",
+        ),
+    )
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     fecha_compartido = Column(DateTime(timezone=True), default=func.now())
