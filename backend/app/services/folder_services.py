@@ -123,8 +123,8 @@ def guardar_archivos_carpeta(
     id_carpeta: uuid.UUID, file_uploads: list[UploadFile], db: Session, usuario: User
 ) -> list[File]:
     """
-    TamañoExcedidoException, CarpetaNoEncontradaException, NombreYaUsadoException,
-    TipoArchivoNoPermitidoException, NombreInvalidoException
+    TamañoExcedidoException, CuotaExcedidaException, CarpetaNoEncontradaException,
+    NombreYaUsadoException, TipoArchivoNoPermitidoException, NombreInvalidoException
     """
     archivos_preparados: list[tuple[UploadFile, int, str]] = []
     nombres_en_lote: set[str] = set()
@@ -158,6 +158,17 @@ def guardar_archivos_carpeta(
             raise ex.NombreYaUsadoException(
                 f"Ya existe un archivo con el nombre '{nombre_original}' en la carpeta '{carpeta.nombre_original}'"
             )
+
+    tamano_total_lote = 0
+    for _, tamano, _ in archivos_preparados:
+        tamano_total_lote += tamano
+
+    espacio_usado = file_repo.get_espacio_usado_usuario(id_usuario=usuario.id, db=db)
+
+    if espacio_usado + tamano_total_lote > config.CUOTA_USUARIO_BYTES:
+        raise ex.CuotaExcedidaException(
+            "Has excedido tu cuota máxima de almacenamiento"
+        )
 
     archivos_creados: list[File] = []
     try:
@@ -383,11 +394,17 @@ def descargar_carpeta(
     id_carpeta: uuid.UUID, usuario: User, db: Session
 ) -> tuple[str, Folder]:
     """
-    CarpetaNoEncontradaException
+    CarpetaNoEncontradaException, TamañoZipExcedidoException
     """
     carpeta: Folder = obtener_carpeta_usuario_permisos(
         id_carpeta=id_carpeta, usuario=usuario, db=db
     )
+
+    tamano_total = folder_repo.get_tamano_total_carpeta(carpeta=carpeta, db=db)
+    if tamano_total > config.ZIP_TAMANO_LIMITE:
+        raise ex.TamañoZipExcedidoException(
+            "El tamaño total de la carpeta supera el límite permitido para generar el ZIP"
+        )
 
     fd, zip_path = tempfile.mkstemp(suffix=".zip")
     os.close(fd)

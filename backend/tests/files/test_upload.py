@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
+from app.config import config
 from app.main import app
 from app.middleware.auth_middleware import get_current_user
 from app.models.exceptions import (
@@ -159,5 +160,41 @@ def test_subir_archivo_tipo_no_permitido():
 
     assert response.status_code == 415
     assert response.json()["detail"] == "Extensión '.exe' no permitida"
+
+    app.dependency_overrides.clear()
+
+
+def test_subir_archivo_cuota_excedida():
+    app.dependency_overrides[get_current_user] = override_get_current_user
+
+    with (
+        patch(
+            "app.services.file_services.folder_repo.bloquear_arbol_usuario",
+            autospec=True,
+        ) as mock_lock,
+        patch(
+            "app.services.file_services.file_repo.get_file_by_name_in_folder",
+            autospec=True,
+            return_value=None,
+        ),
+        patch(
+            "app.services.file_services.file_repo.get_espacio_usado_usuario",
+            autospec=True,
+            return_value=config.CUOTA_USUARIO_BYTES - 5,
+        ),
+        patch("app.services.file_services.st.guardar", autospec=True) as mock_save,
+    ):
+        response = client.post(
+            "/api/files",
+            files=[
+                ("file_upload", ("uno.txt", io.BytesIO(b"123"), "text/plain")),
+                ("file_upload", ("dos.txt", io.BytesIO(b"456"), "text/plain")),
+            ],
+        )
+
+    assert response.status_code == 413
+    assert response.json()["detail"] == "Has excedido tu cuota máxima de almacenamiento"
+    mock_lock.assert_called_once()
+    mock_save.assert_not_called()
 
     app.dependency_overrides.clear()

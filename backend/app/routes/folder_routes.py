@@ -250,6 +250,8 @@ def download_folder(
         )
     except ex.CarpetaNoEncontradaException as e1:
         raise HTTPException(404, detail=str(e1))
+    except ex.TamañoZipExcedidoException as e2:
+        raise HTTPException(413, detail=str(e2))
     except Exception:
         raise HTTPException(500, detail="Error interno al generar el ZIP")
 
@@ -393,6 +395,8 @@ def upload_file_to_folder(
             ],
         }
     except ex.TamañoExcedidoException as e1:
+        raise HTTPException(413, str(e1))
+    except ex.CuotaExcedidaException as e1:
         raise HTTPException(413, str(e1))
     except ex.TipoArchivoNoPermitidoException as e2:
         raise HTTPException(415, str(e2))

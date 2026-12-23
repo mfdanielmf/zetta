@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from app.config import config
 from app.main import app
 from app.middleware.auth_middleware import get_current_user
-from app.models.exceptions import IdYaUsadaException, NombreYaUsadoException
+from app.models.exceptions import NombreYaUsadoException
 from app.models.folder import Folder
 from tests.util import override_get_current_user
 

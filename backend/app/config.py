@@ -50,6 +50,8 @@ class Config(BaseSettings):
 
     # SUBIDAS
     TAMANO_LIMITE: int = 1000 * 1024 * 1024  # 1GB
+    CUOTA_USUARIO_BYTES: int = 5 * 1024 * 1024 * 1024  # 5GB
+    ZIP_TAMANO_LIMITE: int = 1 * 1024 * 1024 * 1024  # 1GB
     ALLOWED_EXTENSIONS: list[str] = Field(
         default=[
             # Imágenes
