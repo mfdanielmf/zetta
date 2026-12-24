@@ -24,7 +24,10 @@ def test_get_carpetas_sin_login():
 def test_get_carpetas_usuario_sin_uploads():
     app.dependency_overrides[get_current_user] = override_get_current_user
 
-    response = client.get("/api/folders?page=1&limit=25")
+    with patch("app.routes.folder_routes.folder_services.obtener_carpetas_usuario_raiz_paginadas") as mock_obtener:
+        mock_obtener.return_value = (0, [])
+
+        response = client.get("/api/folders?page=1&limit=25")
 
     assert response.status_code == 200
 

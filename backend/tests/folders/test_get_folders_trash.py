@@ -15,7 +15,10 @@ client = TestClient(app)
 def test_get_carpetas_papelera_vacia():
     app.dependency_overrides[get_current_user] = override_get_current_user
 
-    response = client.get("/api/folders/trash?page=1&limit=25")
+    with patch("app.routes.folder_routes.folder_services.obtener_carpetas_papelera_raiz_paginadas") as mock_obtener:
+        mock_obtener.return_value = (0, [])
+
+        response = client.get("/api/folders/trash?page=1&limit=25")
 
     assert response.status_code == 200
 
