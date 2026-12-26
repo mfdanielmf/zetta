@@ -128,8 +128,8 @@ async function descargarElemento(item: SharedFileItem | SharedFolderItem) {
   }
 }
 
-function handleSelection(id: string, tipo: 'file' | 'folder') {
-  selectedStore.toggleSeleccionado(id, tipo)
+function handleSelection(id: string, tipo: 'file' | 'folder', idCompartido: string) {
+  selectedStore.toggleSeleccionado(id, tipo, idCompartido)
 }
 
 async function descargarSeleccion() {
@@ -271,6 +271,7 @@ async function cancelarCompartidoSeleccion() {
                 :model-value="
                   selectedStore.estaSeleccionado(
                     item.tipo === 'file' ? item.archivo.id : item.carpeta.id,
+                    item.id,
                   )
                 "
                 @update:model-value="
@@ -278,6 +279,7 @@ async function cancelarCompartidoSeleccion() {
                     handleSelection(
                       item.tipo === 'file' ? item.archivo.id : item.carpeta.id,
                       item.tipo,
+                      item.id,
                     )
                 "
               />
