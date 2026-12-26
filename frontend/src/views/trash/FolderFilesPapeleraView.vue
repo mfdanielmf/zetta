@@ -155,7 +155,7 @@ async function eliminarSeleccionPermanente() {
     if (selectedStore.hayItems) {
       await mutateDeleteMultiple(selectedStore.itemsSeleccionados)
 
-      if (successDeleteMultiple) {
+      if (successDeleteMultiple.value) {
         selectedStore.reset()
         eliminarMultipleAbierto.value = false
       }
@@ -170,7 +170,7 @@ async function restaurarSeleccion() {
     if (selectedStore.hayItems) {
       await mutateRestoreMultiple(selectedStore.itemsSeleccionados)
 
-      if (successRestoreMultiple) selectedStore.reset()
+      if (successRestoreMultiple.value) selectedStore.reset()
     } else {
       toast.error('Selecciona items')
     }
@@ -188,7 +188,7 @@ async function restaurarItem(idItem: string, tipo: 'file' | 'folder') {
   try {
     await mutateRestoreMultiple(data)
 
-    if (successRestoreMultiple) selectedStore.reset()
+    if (successRestoreMultiple.value) selectedStore.reset()
   } catch {}
 }
 
@@ -206,7 +206,7 @@ async function eliminarArchivoPermanente(idArchivo: string) {
   try {
     await mutateDeleteFilePermanent(idArchivo)
 
-    if (successDeleteFile) eliminarArchivoAbierto.value = false
+    if (successDeleteFile.value) eliminarArchivoAbierto.value = false
   } catch {}
 }
 
@@ -214,7 +214,7 @@ async function eliminarCarpetaPermanente(idCarpeta: string) {
   try {
     await mutateDeleteFolderPermanent(idCarpeta)
 
-    if (successDeleteFolder) eliminarCarpetaAbierto.value = false
+    if (successDeleteFolder.value) eliminarCarpetaAbierto.value = false
   } catch {}
 }
 </script>

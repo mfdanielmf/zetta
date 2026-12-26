@@ -180,10 +180,9 @@ async function cancelarCompartido(item: SharedFileItem | SharedFolderItem) {
 async function cancelarCompartidoSeleccion() {
   try {
     if (selectedStore.hayItems) {
-      console.log(selectedStore.itemsSeleccionados)
       await mutateCancelarMultiple(selectedStore.itemsSeleccionados)
 
-      if (successCancelarMultiple) selectedStore.reset()
+      if (successCancelarMultiple.value) selectedStore.reset()
     } else {
       toast.error('Selecciona items')
     }
