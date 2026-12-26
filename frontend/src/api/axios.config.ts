@@ -1,6 +1,7 @@
 import axios from 'axios'
 import router from '@/router'
 import config from '@/config/config'
+import { useAuthStore } from '@/stores/auth.store'
 
 export default (url = config.API_BASE_URL) => {
   const api = axios.create({
@@ -27,7 +28,8 @@ export default (url = config.API_BASE_URL) => {
         status === 401 &&
         (detail === 'No se proporcionó token' || detail === 'Token incorrecto o expirado')
       ) {
-        localStorage.removeItem('tokenZetta')
+        const authStore = useAuthStore()
+        authStore.limpiarSesion()
 
         router.push({ name: 'login' })
       }

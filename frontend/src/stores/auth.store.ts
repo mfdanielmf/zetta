@@ -4,12 +4,38 @@ import authApi from '@/api/auth/auth.api'
 import type { UserReturn, UserRequest, LoginRequest } from '@/api/types/types'
 import axios from 'axios'
 import { toast } from 'vue-sonner'
+import queryClient from '@/queries/queryClient'
+import { useFolderStore } from '@/stores/folder.store'
+import { useSelectedStore } from '@/stores/selected.store'
+import { useUploadStore } from '@/stores/upload.store'
+import { useDownloadStore } from '@/stores/download.store'
 
 export const useAuthStore = defineStore('auth-store', () => {
   const usuario = ref<null | UserReturn>(null)
   const cargando = ref<boolean>(false)
   const obteniendoUsuario = ref<boolean>(false)
   const logueado = computed(() => !!usuario.value)
+
+  function limpiarCache() {
+    const folderStore = useFolderStore()
+    const selectedStore = useSelectedStore()
+    const uploadStore = useUploadStore()
+    const downloadStore = useDownloadStore()
+
+    queryClient.cancelQueries()
+    queryClient.clear()
+    folderStore.limpiarCarpetas()
+    selectedStore.reset()
+    uploadStore.reset()
+    downloadStore.reset()
+  }
+
+  function limpiarSesion() {
+    localStorage.removeItem('tokenZetta')
+    usuario.value = null
+    
+    limpiarCache()
+  }
 
   async function registrarUsuario(data: UserRequest) {
     cargando.value = true
@@ -55,8 +81,7 @@ export const useAuthStore = defineStore('auth-store', () => {
         toast.error('Ocurrió un error inesperado al iniciar sesión')
       }
 
-      usuario.value = null
-      localStorage.removeItem('tokenZetta')
+      limpiarSesion()
 
       return false // No hacer push
     } finally {
@@ -76,6 +101,7 @@ export const useAuthStore = defineStore('auth-store', () => {
       return true //Redirigir dash
     } catch {
       usuario.value = null
+      limpiarCache()
 
       return false //Redigir login
     } finally {
@@ -85,8 +111,7 @@ export const useAuthStore = defineStore('auth-store', () => {
 
   function cerrarSesion() {
     try {
-      localStorage.removeItem('tokenZetta')
-      usuario.value = null
+      limpiarSesion()
 
       toast.success('Sesión cerrada con éxito')
 
@@ -107,5 +132,6 @@ export const useAuthStore = defineStore('auth-store', () => {
     iniciarSesion,
     obtenerUsuario,
     cerrarSesion,
+    limpiarSesion,
   }
 })
