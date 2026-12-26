@@ -19,8 +19,6 @@ export const useAuthStore = defineStore('auth-store', () => {
 
       toast.success(req.data.msg || 'Usuario registrado correctamente')
 
-      usuario.value = req.data.usuario
-
       return true //Hacer push a la ruta de login
     } catch (e: unknown) {
       if (axios.isAxiosError(e)) {
