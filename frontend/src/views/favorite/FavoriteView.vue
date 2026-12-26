@@ -469,9 +469,7 @@ async function descargarSeleccion() {
                 <DropdownMenuItem
                   v-if="
                     esPropietario(
-                      item.tipo === 'file'
-                        ? item.archivo.nombre_usuario
-                        : item.carpeta.nombre_usuario,
+                      item.tipo === 'file' ? item.archivo.id_usuario : item.carpeta.id_usuario,
                     )
                   "
                   class="hover:cursor-pointer"
@@ -483,9 +481,7 @@ async function descargarSeleccion() {
                 <DropdownMenuItem
                   v-if="
                     esPropietario(
-                      item.tipo === 'file'
-                        ? item.archivo.nombre_usuario
-                        : item.carpeta.nombre_usuario,
+                      item.tipo === 'file' ? item.archivo.id_usuario : item.carpeta.id_usuario,
                     )
                   "
                   class="hover:cursor-pointer"
