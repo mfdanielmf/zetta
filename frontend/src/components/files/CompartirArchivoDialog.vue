@@ -59,7 +59,7 @@ const onSubmit = handleSubmit((data) => {
 
       <form @submit="onSubmit">
         <Field>
-          <FieldLabel for="nombre"> Correo* </FieldLabel>
+          <FieldLabel for="correo"> Correo* </FieldLabel>
           <Input id="correo" type="text" placeholder="Correo usuario" v-model="correo" />
           <FieldError v-if="errors.correo">{{ errors.correo }}</FieldError>
         </Field>
@@ -69,7 +69,7 @@ const onSubmit = handleSubmit((data) => {
         <Button class="hover:cursor-pointer" @click="onSubmit" :disabled="props.pending">
           <Spinner v-if="props.pending" />
           <Share2 v-else />
-          {{ props.pending ? 'Compartiendo carpeta...' : 'Compartir' }}
+          {{ props.pending ? 'Compartiendo archivo...' : 'Compartir' }}
         </Button>
       </DialogFooter>
     </DialogContent>
