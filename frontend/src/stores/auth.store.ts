@@ -33,7 +33,7 @@ export const useAuthStore = defineStore('auth-store', () => {
   function limpiarSesion() {
     localStorage.removeItem('tokenZetta')
     usuario.value = null
-    
+
     limpiarCache()
   }
 

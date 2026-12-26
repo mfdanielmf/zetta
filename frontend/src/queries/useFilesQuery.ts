@@ -9,6 +9,7 @@ import {
 import { useAuthStore } from '@/stores/auth.store'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import axios from 'axios'
+import { computed } from 'vue'
 import { toast } from 'vue-sonner'
 
 export function useGetFilesUser() {
@@ -17,7 +18,7 @@ export function useGetFilesUser() {
   return useQuery({
     queryKey: ['archivos', authStore.usuario?.id],
     queryFn: () => getFilesUserService(),
-    enabled: !!authStore.usuario?.id,
+    enabled: computed(() => !!authStore.usuario?.id),
   })
 }
 
@@ -83,7 +84,7 @@ export function useGetFilesTrash() {
   return useQuery({
     queryKey: ['archivosPapelera', authStore.usuario?.id],
     queryFn: () => getFilesTrashService(),
-    enabled: !!authStore.usuario?.id,
+    enabled: computed(() => !!authStore.usuario?.id),
   })
 }
 

@@ -29,7 +29,7 @@ export function useGetFavoriteItems(
   const query = useQuery({
     queryKey: ['favoritos', authStore.usuario?.id, pagina, busqueda],
     queryFn: () => obtenerFavoritosService(pagina.value, limite, busqueda.value),
-    enabled: !!authStore.usuario?.id,
+    enabled: computed(() => !!authStore.usuario?.id),
   })
 
   const data = computed(() => {
