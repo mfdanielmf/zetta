@@ -10,7 +10,7 @@ interface Carpeta {
 export const useFolderStore = defineStore('carpetas', () => {
   const carpetaActiva = useLocalStorage<Carpeta[]>('carpeta-activa', [])
 
-  const hayCarpeta = computed(() => !!carpetaActiva.value)
+  const hayCarpeta = computed(() => carpetaActiva.value.length > 0)
 
   function setCarpetaActiva(id: string, nombre: string) {
     const index = carpetaActiva.value.findIndex((carpeta) => carpeta.id === id)

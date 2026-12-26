@@ -450,7 +450,7 @@ async function descargarSeleccion() {
             {{ item.tipo === 'file' ? formatearTamañoService(item.archivo.tamaño_bytes) : '-' }}
           </TableCell>
           <TableCell class="font-medium">
-            {{ formatDateService(item.fecha_favorito ? item.fecha_favorito : '-') }}
+            {{ item.fecha_favorito ? formatDateService(item.fecha_favorito) : '-' }}
           </TableCell>
           <TableCell>
             <DropdownMenu>
