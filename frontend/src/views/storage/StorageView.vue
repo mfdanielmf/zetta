@@ -183,7 +183,7 @@ async function crearCarpeta(nombre: string) {
     await mutateCreate(nombre)
   } catch {}
 
-  if (successCreate) crearAbierto.value = false
+  if (successCreate.value) crearAbierto.value = false
 }
 
 async function mandarArchivoPapelera(idArchivo: string) {
@@ -212,7 +212,7 @@ async function compartirCarpeta(correo: string) {
         correo_usuario: correo,
       })
 
-      if (successCompartirCarpeta) compartirCarpetaAbierto.value = false
+      if (successCompartirCarpeta.value) compartirCarpetaAbierto.value = false
     } else {
       toast.error('Error al seleccionar la carpeta a compartir')
     }
@@ -232,7 +232,7 @@ async function compartirArchivo(correo: string) {
         correo_usuario: correo,
       })
 
-      if (successCompartirArchivo) compartirArchivoAbierto.value = false
+      if (successCompartirArchivo.value) compartirArchivoAbierto.value = false
     } else {
       toast.error('Error al seleccionar el archivo a compartir')
     }
@@ -257,7 +257,7 @@ async function mandarPapeleraSeleccion() {
     if (selectedStore.hayItems) {
       await mutatePapeleraSelected(selectedStore.itemsSeleccionados)
 
-      if (successPapeleraSelected) selectedStore.reset()
+      if (successPapeleraSelected.value) selectedStore.reset()
     } else {
       toast.error('Selecciona items')
     }
@@ -291,7 +291,7 @@ async function compartirSeleccion(correo: string) {
 
       await mutateShareMultiple(data)
 
-      if (successShareMultiple) {
+      if (successShareMultiple.value) {
         selectedStore.reset()
         compartirMultipleAbierto.value = false
       }
