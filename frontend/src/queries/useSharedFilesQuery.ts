@@ -7,6 +7,7 @@ import {
 import { useAuthStore } from '@/stores/auth.store'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import axios from 'axios'
+import { computed } from 'vue'
 import { toast } from 'vue-sonner'
 
 export function useGetSharedFilesByMe() {
@@ -15,7 +16,7 @@ export function useGetSharedFilesByMe() {
   return useQuery({
     queryKey: ['archivosCompartidos', authStore.usuario?.id],
     queryFn: () => getSharedFilesByMeService(),
-    enabled: !!authStore.usuario?.id,
+    enabled: computed(() => !!authStore.usuario?.id),
   })
 }
 
@@ -47,6 +48,6 @@ export function useGetReceivedFiles() {
   return useQuery({
     queryKey: ['archivosRecibidos', authStore.usuario?.id],
     queryFn: () => getReceivedFilesService(),
-    enabled: !!authStore.usuario?.id,
+    enabled: computed(() => !!authStore.usuario?.id),
   })
 }

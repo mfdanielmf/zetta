@@ -44,7 +44,7 @@ export function useGetFoldersUser() {
   return useQuery({
     queryKey: ['carpetas', authStore.usuario?.id],
     queryFn: () => obtenerCarpetasService(),
-    enabled: !!authStore.usuario?.id,
+    enabled: computed(() => !!authStore.usuario?.id),
   })
 }
 
@@ -164,7 +164,7 @@ export function useGetFoldersTrash() {
   return useQuery({
     queryKey: ['carpetasPapelera', authStore.usuario?.id],
     queryFn: () => obtenerCarpetasPapeleraService(),
-    enabled: !!authStore.usuario?.id,
+    enabled: computed(() => !!authStore.usuario?.id),
   })
 }
 

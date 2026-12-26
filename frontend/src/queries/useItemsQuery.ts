@@ -16,7 +16,7 @@ export function useGetItemsUser(pagina: Ref<number>, limite: number = 25, busque
   return useQuery({
     queryKey: ['items', authStore.usuario?.id, pagina, busqueda],
     queryFn: () => getItemsService(pagina.value, limite, busqueda.value),
-    enabled: !!authStore.usuario?.id,
+    enabled: computed(() => !!authStore.usuario?.id),
   })
 }
 
@@ -45,7 +45,7 @@ export function useGetItemsPapelera(
   return useQuery({
     queryKey: ['itemsPapelera', authStore.usuario?.id, pagina, busqueda],
     queryFn: () => getItemsTrashService(pagina.value, limite, busqueda.value),
-    enabled: !!authStore.usuario?.id,
+    enabled: computed(() => !!authStore.usuario?.id),
   })
 }
 
@@ -75,7 +75,7 @@ export function useGetReceivedItems(
   return useQuery({
     queryKey: ['itemsRecibidos', authStore.usuario?.id, pagina, busqueda],
     queryFn: () => getReceivedItemsService(pagina.value, limite, busqueda.value),
-    enabled: !!authStore.usuario?.id,
+    enabled: computed(() => !!authStore.usuario?.id),
   })
 }
 
@@ -85,6 +85,6 @@ export function useGetSentItems(pagina: Ref<number>, limite: number = 25, busque
   return useQuery({
     queryKey: ['itemsCompartidos', authStore.usuario?.id, pagina, busqueda],
     queryFn: () => getSentItemsService(pagina.value, limite, busqueda.value),
-    enabled: !!authStore.usuario?.id,
+    enabled: computed(() => !!authStore.usuario?.id),
   })
 }
