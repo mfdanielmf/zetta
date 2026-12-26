@@ -142,12 +142,21 @@ const limite = config.LIMITE_FETCH
 const busqueda = ref<string>('')
 const busquedaDebounced = ref<string>('')
 const setBusquedaDebounced = useDebounceFn((value: string) => {
+  if (busquedaDebounced.value === value) return
+
   busquedaDebounced.value = value
   pagina.value = 1
 }, 500)
 
 watch(busqueda, (nuevoValor: string) => {
   setBusquedaDebounced(nuevoValor)
+  selectedStore.reset()
+})
+
+watch(idCarpeta, () => {
+  pagina.value = 1
+  busqueda.value = ''
+  busquedaDebounced.value = ''
   selectedStore.reset()
 })
 
