@@ -47,7 +47,7 @@ def test_archivos_recibidos_success():
         archivo=archivo_falso
     )
 
-    with patch("app.routes.shared_routes.shared_file_services.obtener_archivos_compartidos_paginados") as mock_recibidos:
+    with patch("app.routes.shared_routes.shared_file_services.obtener_archivos_recibidos_paginados") as mock_recibidos:
         mock_recibidos.return_value = (1, [archivo_compartido])
 
         response = client.get("/api/shared/received/files?page=1&limit=25")
@@ -79,7 +79,7 @@ def test_archivos_recibidos_success():
 def test_archivos_recibidos_vacio():
     app.dependency_overrides[get_current_user] = override_get_current_user
 
-    with patch("app.routes.shared_routes.shared_file_services.obtener_archivos_compartidos_paginados") as mock_recibidos:
+    with patch("app.routes.shared_routes.shared_file_services.obtener_archivos_recibidos_paginados") as mock_recibidos:
         mock_recibidos.return_value = (0, [])
 
         response = client.get("/api/shared/received/files?page=1&limit=25")

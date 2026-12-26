@@ -1,9 +1,10 @@
 import io
 import uuid
-from unittest.mock import AsyncMock, patch
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
+from app.config import config
 from app.main import app
 from app.middleware.auth_middleware import get_current_user
 from app.models.exceptions import (
@@ -13,6 +14,7 @@ from app.models.exceptions import (
     TipoArchivoNoPermitidoException,
 )
 from app.models.file import File
+from app.models.folder import Folder
 from app.models.user import User
 from app.schemas.folder_schemas import UploadFileFolderResponse
 from tests.util import override_get_current_user
@@ -38,8 +40,8 @@ def test_subir_archivo_carpeta():
         usuario=usuario
     )
 
-    with patch("app.routes.folder_routes.folder_services.guardar_archivo_carpeta") as mock_guardar:
-        mock_guardar.return_value = archivo_falso
+    with patch("app.routes.folder_routes.folder_services.guardar_archivos_carpeta") as mock_guardar:
+        mock_guardar.return_value = [archivo_falso]
 
         response = client.post(f"/api/folders/{id_carpeta}/files", files={
             "file_upload": ("testing.txt", io.BytesIO(b"Test"), "text/plain")
@@ -62,7 +64,7 @@ def test_subir_archivo_carpeta_no_existente():
     app.dependency_overrides[get_current_user] = override_get_current_user
     id_carpeta: uuid.UUID = uuid.uuid4()
 
-    with patch("app.routes.folder_routes.folder_services.guardar_archivo_carpeta") as mock_guardar:
+    with patch("app.routes.folder_routes.folder_services.guardar_archivos_carpeta") as mock_guardar:
         mock_guardar.side_effect = CarpetaNoEncontradaException(
             f"No se ha encontrado la carpeta con id {id_carpeta}")
 
@@ -93,7 +95,7 @@ def test_subir_archivo_carpeta_tamaño_excedido():
     app.dependency_overrides[get_current_user] = override_get_current_user
     id_carpeta: uuid.UUID = uuid.uuid4()
 
-    with patch("app.routes.folder_routes.folder_services.guardar_archivo_carpeta") as mock_guardar:
+    with patch("app.routes.folder_routes.folder_services.guardar_archivos_carpeta") as mock_guardar:
         mock_guardar.side_effect = TamañoExcedidoException(
             "Has superado el tamaño límite")
 
@@ -111,7 +113,7 @@ def test_subir_archivo_nombre_usado():
     app.dependency_overrides[get_current_user] = override_get_current_user
     id_carpeta: uuid.UUID = uuid.uuid4()
 
-    with patch("app.routes.folder_routes.folder_services.guardar_archivo_carpeta") as mock_guardar:
+    with patch("app.routes.folder_routes.folder_services.guardar_archivos_carpeta") as mock_guardar:
         mock_guardar.side_effect = NombreYaUsadoException(
             "Ya hay un archivo con el nombre 'testing.txt' en la carpeta")
 
@@ -168,8 +170,8 @@ def test_subir_varios_archivos_carpeta():
 
     archivos_falsos = [archivo_falso, archivo_falso2]
 
-    with patch("app.routes.folder_routes.folder_services.guardar_archivo_carpeta") as mock_guardar:
-        mock_guardar.side_effect = archivos_falsos
+    with patch("app.routes.folder_routes.folder_services.guardar_archivos_carpeta") as mock_guardar:
+        mock_guardar.return_value = archivos_falsos
 
         response = client.post(f"/api/folders/{id_carpeta}/files", files=[
             ("file_upload", ("testing.txt", io.BytesIO(b"Test1"), "text/plain")),
@@ -194,7 +196,7 @@ def test_subir_archivo_carpeta_tipo_no_permitido():
     app.dependency_overrides[get_current_user] = override_get_current_user
     id_carpeta: uuid.UUID = uuid.uuid4()
 
-    with patch("app.routes.folder_routes.folder_services.guardar_archivo_carpeta") as mock_guardar:
+    with patch("app.routes.folder_routes.folder_services.guardar_archivos_carpeta") as mock_guardar:
         mock_guardar.side_effect = TipoArchivoNoPermitidoException(
             "Extensión '.exe' no permitida")
 
@@ -204,5 +206,58 @@ def test_subir_archivo_carpeta_tipo_no_permitido():
 
     assert response.status_code == 415
     assert response.json()["detail"] == "Extensión '.exe' no permitida"
+
+    app.dependency_overrides.clear()
+
+
+def test_subir_archivo_carpeta_cuota_excedida():
+    usuario: User = override_get_current_user()
+    app.dependency_overrides[get_current_user] = lambda: usuario
+
+    id_carpeta: uuid.UUID = uuid.uuid4()
+    carpeta = Folder(
+        id=id_carpeta,
+        nombre_original="docs",
+        path=f"uploads/{usuario.id}/{id_carpeta}",
+        id_usuario=usuario.id,
+    )
+
+    with (
+        patch(
+            "app.services.folder_services.folder_repo.bloquear_arbol_usuario",
+            autospec=True,
+        ) as mock_lock,
+        patch(
+            "app.services.folder_services.folder_repo.get_folder_id_user",
+            autospec=True,
+            return_value=carpeta,
+        ),
+        patch(
+            "app.services.folder_services.file_repo.get_file_by_name_in_folder",
+            autospec=True,
+            return_value=None,
+        ),
+        patch(
+            "app.services.folder_services.file_repo.get_espacio_usado_usuario",
+            autospec=True,
+            return_value=config.CUOTA_USUARIO_BYTES - 5,
+        ),
+        patch(
+            "app.services.folder_services.st.guardar_en_carpeta",
+            autospec=True,
+        ) as mock_save,
+    ):
+        response = client.post(
+            f"/api/folders/{id_carpeta}/files",
+            files=[
+                ("file_upload", ("uno.txt", io.BytesIO(b"123"), "text/plain")),
+                ("file_upload", ("dos.txt", io.BytesIO(b"456"), "text/plain")),
+            ],
+        )
+
+    assert response.status_code == 413
+    assert response.json()["detail"] == "Has excedido tu cuota máxima de almacenamiento"
+    mock_lock.assert_called_once()
+    mock_save.assert_not_called()
 
     app.dependency_overrides.clear()

@@ -12,13 +12,17 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.config import config
+from app.core.logging_config import logger
 from app.models import exceptions as ex
 from app.models.file import File
 from app.models.folder import Folder
 from app.models.user import User
 from app.repositories import file_repo, folder_repo, shared_folder_repo
 from app.services import storage as st
-from app.utils.path_security import sanear_nombre_archivo_zip
+from app.utils.path_security import (
+    obtener_nombre_unico_zip,
+    sanear_nombre_archivo_zip,
+)
 from app.utils.upload_validation import validar_archivo
 
 UPLOAD_DIR = Path(config.UPLOAD_DIR)
@@ -115,51 +119,96 @@ def obtener_carpetas_papelera_raiz(usuario: User, db: Session) -> list[Folder]:
     return folder_repo.get_all_folders_trash_raiz(id_usuario=usuario.id, db=db)
 
 
-def guardar_archivo_carpeta(
-    id_carpeta: uuid.UUID, file_upload: UploadFile, db: Session, usuario: User
-) -> File:
+def guardar_archivos_carpeta(
+    id_carpeta: uuid.UUID, file_uploads: list[UploadFile], db: Session, usuario: User
+) -> list[File]:
     """
-    TamañoExcedidoException, CarpetaNoEncontradaException, NombreYaUsadoException,
-    TipoArchivoNoPermitidoException
+    TamañoExcedidoException, CuotaExcedidaException, CarpetaNoEncontradaException,
+    NombreYaUsadoException, TipoArchivoNoPermitidoException, NombreInvalidoException
     """
-    tamano = validar_archivo(file_upload)
+    archivos_preparados: list[tuple[UploadFile, int, str]] = []
+    nombres_en_lote: set[str] = set()
+
+    # Validar todo el lote antes de adquirir el bloqueo o escribir en storage/BD.
+    for file_upload in file_uploads:
+        tamano = validar_archivo(file_upload)
+        nombre_original: str = file_upload.filename
+
+        if nombre_original in nombres_en_lote:
+            raise ex.NombreYaUsadoException(
+                f"Ya existe un archivo con el nombre '{nombre_original}' en el lote"
+            )
+
+        nombres_en_lote.add(nombre_original)
+        archivos_preparados.append((file_upload, tamano, nombre_original))
+
     folder_repo.bloquear_arbol_usuario(usuario=usuario, db=db)
 
     carpeta: Folder = obtener_carpeta_usuario_id(
         id_carpeta=id_carpeta, usuario=usuario, db=db
     )
 
-    file_db: File | None = file_repo.get_file_by_name_in_folder(
-        nombre_original=file_upload.filename,
-        id_carpeta=carpeta.id,
-        usuario=usuario,
-        db=db,
-    )
+    for _, _, nombre_original in archivos_preparados:
+        if file_repo.get_file_by_name_in_folder(
+            nombre_original=nombre_original,
+            id_carpeta=carpeta.id,
+            usuario=usuario,
+            db=db,
+        ):
+            raise ex.NombreYaUsadoException(
+                f"Ya existe un archivo con el nombre '{nombre_original}' en la carpeta '{carpeta.nombre_original}'"
+            )
 
-    if file_db:
-        raise ex.NombreYaUsadoException(
-            f"Ya existe un archivo con el nombre '{file_upload.filename}' en la carpeta '{carpeta.nombre_original}'"
+    tamano_total_lote = 0
+    for _, tamano, _ in archivos_preparados:
+        tamano_total_lote += tamano
+
+    espacio_usado = file_repo.get_espacio_usado_usuario(id_usuario=usuario.id, db=db)
+
+    if espacio_usado + tamano_total_lote > config.CUOTA_USUARIO_BYTES:
+        raise ex.CuotaExcedidaException(
+            "Has excedido tu cuota máxima de almacenamiento"
         )
 
-    id_file: uuid.UUID = uuid.uuid4()
-    nombre_original = file_upload.filename
+    archivos_creados: list[File] = []
+    try:
+        for file_upload, tamano, nombre_original in archivos_preparados:
+            id_file: uuid.UUID = uuid.uuid4()
 
-    file_path = st.guardar_en_carpeta(
-        file_upload=file_upload, id_archivo=id_file, carpeta=carpeta
-    )
+            file_path = st.guardar_en_carpeta(
+                file_upload=file_upload, id_archivo=id_file, carpeta=carpeta
+            )
 
-    archivo: File = File(
-        id=id_file,
-        nombre_original=nombre_original,
-        path=str(file_path),
-        id_usuario=usuario.id,
-        tamaño_bytes=tamano,
-        id_carpeta=id_carpeta,
-    )
+            archivo: File = File(
+                id=id_file,
+                nombre_original=nombre_original,
+                path=str(file_path),
+                id_usuario=usuario.id,
+                tamaño_bytes=tamano,
+                id_carpeta=id_carpeta,
+            )
 
-    archivo_guardado: File = file_repo.insert_file_db(archivo=archivo, db=db)
+            archivos_creados.append(archivo)
+            db.add(archivo)
 
-    return archivo_guardado
+        db.commit()
+    except Exception:
+        db.rollback()
+
+        for archivo in archivos_creados:
+            try:
+                st.eliminar_archivo_storage(archivo=archivo)
+            except ex.EliminarDiscoException:
+                logger.exception(
+                    "No se pudo limpiar el archivo huérfano '%s' en storage tras error en subida",
+                    archivo.path,
+                )
+        raise
+
+    for archivo in archivos_creados:
+        db.refresh(archivo)
+
+    return archivos_creados
 
 
 def crear_carpeta_anidada(
@@ -229,12 +278,16 @@ def añadir_carpeta_papelera(
     # Actualizar todas las carpetas con el path del padre
     db.query(Folder).filter(
         Folder.id_usuario == usuario.id,
-        or_(Folder.path == path_padre, Folder.path.like(f"{path_padre}/%")),
+        or_(
+            Folder.path == path_padre,
+            Folder.path.startswith(f"{path_padre}/", autoescape=True),
+        ),
     ).update({Folder.fecha_eliminacion: fecha_actual}, synchronize_session=False)
 
     # Actualizar todos los archivos con el path del padre
     db.query(File).filter(
-        File.id_usuario == usuario.id, File.path.like(f"{path_padre}/%")
+        File.id_usuario == usuario.id,
+        File.path.startswith(f"{path_padre}/", autoescape=True),
     ).update({File.fecha_eliminacion: fecha_actual}, synchronize_session=False)
 
     return folder_repo.update_folder(carpeta=carpeta, db=db)
@@ -255,12 +308,16 @@ def restaurar_carpeta_papelera(id_carpeta: uuid.UUID, usuario: User, db: Session
     # Actualizar todas las carpetas con el path del padre
     db.query(Folder).filter(
         Folder.id_usuario == usuario.id,
-        or_(Folder.path == path_padre, Folder.path.like(f"{path_padre}/%")),
+        or_(
+            Folder.path == path_padre,
+            Folder.path.startswith(f"{path_padre}/", autoescape=True),
+        ),
     ).update({Folder.fecha_eliminacion: None}, synchronize_session=False)
 
     # Actualizar todos los archivos con el path del padre
     db.query(File).filter(
-        File.id_usuario == usuario.id, File.path.like(f"{path_padre}/%")
+        File.id_usuario == usuario.id,
+        File.path.startswith(f"{path_padre}/", autoescape=True),
     ).update({File.fecha_eliminacion: None}, synchronize_session=False)
 
     return folder_repo.update_folder(carpeta=carpeta, db=db)
@@ -337,11 +394,17 @@ def descargar_carpeta(
     id_carpeta: uuid.UUID, usuario: User, db: Session
 ) -> tuple[str, Folder]:
     """
-    CarpetaNoEncontradaException
+    CarpetaNoEncontradaException, TamañoZipExcedidoException
     """
     carpeta: Folder = obtener_carpeta_usuario_permisos(
         id_carpeta=id_carpeta, usuario=usuario, db=db
     )
+
+    tamano_total = folder_repo.get_tamano_total_carpeta(carpeta=carpeta, db=db)
+    if tamano_total > config.ZIP_TAMANO_LIMITE:
+        raise ex.TamañoZipExcedidoException(
+            "El tamaño total de la carpeta supera el límite permitido para generar el ZIP"
+        )
 
     fd, zip_path = tempfile.mkstemp(suffix=".zip")
     os.close(fd)
@@ -360,10 +423,21 @@ def descargar_carpeta(
 
 
 def añadir_carpeta_a_zip(
-    zipf: zipfile.ZipFile, carpeta: Folder, path_base: str
+    zipf: zipfile.ZipFile,
+    carpeta: Folder,
+    path_base: str,
+    nombres_usados: set[str] | None = None,
 ) -> None:
+    if nombres_usados is None:
+        nombres_usados = set()
+
     nombre_seguro = sanear_nombre_archivo_zip(carpeta.nombre_original)
-    path_actual: str = f"{path_base}{nombre_seguro}/"
+    path_actual: str = obtener_nombre_unico_zip(
+        nombre=nombre_seguro,
+        path_base=path_base,
+        nombres_usados=nombres_usados,
+        es_carpeta=True,
+    )
 
     # Crear carpeta aunque esté vacía
     zipf.writestr(path_actual, "")
@@ -376,7 +450,11 @@ def añadir_carpeta_a_zip(
         if archivo.fecha_eliminacion is None:
             nombre_archivo_seguro = sanear_nombre_archivo_zip(archivo.nombre_original)
 
-            arcname = f"{path_actual}{nombre_archivo_seguro}"
+            arcname = obtener_nombre_unico_zip(
+                nombre=nombre_archivo_seguro,
+                path_base=path_actual,
+                nombres_usados=nombres_usados,
+            )
 
             if archivo.path.startswith("s3://"):
                 archivos_s3.append((archivo.path, arcname))
@@ -390,7 +468,10 @@ def añadir_carpeta_a_zip(
     for carpeta_anidada in carpeta.carpetas:
         if carpeta_anidada.fecha_eliminacion is None:
             añadir_carpeta_a_zip(
-                zipf=zipf, carpeta=carpeta_anidada, path_base=path_actual
+                zipf=zipf,
+                carpeta=carpeta_anidada,
+                path_base=path_actual,
+                nombres_usados=nombres_usados,
             )
 
 

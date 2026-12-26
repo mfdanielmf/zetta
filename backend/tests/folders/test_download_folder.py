@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
+from app.config import config
 from app.main import app
 from app.middleware.auth_middleware import get_current_user
 from app.models.exceptions import CarpetaNoEncontradaException
@@ -59,5 +60,51 @@ def test_descargar_carpeta_no_encontrada():
     assert response.status_code == 404
     assert response.json()[
         "detail"] == f"No se ha encontrado la carpeta con id {id_carpeta}"
+
+    app.dependency_overrides.clear()
+
+
+def test_descargar_carpeta_zip_excedido():
+    receptor: User = override_get_current_user()
+    app.dependency_overrides[get_current_user] = lambda: receptor
+
+    id_propietario: uuid.UUID = uuid.uuid4()
+    id_carpeta: uuid.UUID = uuid.uuid4()
+    carpeta = Folder(
+        id=id_carpeta,
+        nombre_original="compartida",
+        path=f"uploads/{id_propietario}/{id_carpeta}",
+        id_usuario=id_propietario,
+    )
+
+    with (
+        patch(
+            "app.services.folder_services.obtener_carpeta_usuario_permisos",
+            autospec=True,
+            return_value=carpeta,
+        ),
+        patch(
+            "app.services.folder_services.folder_repo.get_tamano_total_carpeta",
+            autospec=True,
+            return_value=config.ZIP_TAMANO_LIMITE + 1,
+        ) as mock_tamano,
+        patch(
+            "app.services.folder_services.tempfile.mkstemp", autospec=True
+        ) as mock_mkstemp,
+        patch(
+            "app.services.folder_services.st.descargar_item_s3", autospec=True
+        ) as mock_s3,
+    ):
+        response = client.get(f"/api/folders/{id_carpeta}")
+
+    assert response.status_code == 413
+    assert (
+        response.json()["detail"]
+        == "El tamaño total de la carpeta supera el límite permitido para generar el ZIP"
+    )
+    mock_tamano.assert_called_once()
+    assert mock_tamano.call_args.kwargs["carpeta"] == carpeta
+    mock_mkstemp.assert_not_called()
+    mock_s3.assert_not_called()
 
     app.dependency_overrides.clear()

@@ -1,11 +1,14 @@
 import logging
 import sys
+from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 LOGS_DIR = Path(__file__).parent.parent.parent / "logs"
 LOGS_DIR.mkdir(exist_ok=True)
 
 LOG_FILE = LOGS_DIR / "app.log"
+LOG_MAX_BYTES = 10 * 1024 * 1024  # 10 MB
+LOG_BACKUP_COUNT = 2
 
 
 def config_logging():
@@ -27,7 +30,12 @@ def config_logging():
     logger.addHandler(stdout_handler)
 
     try:
-        file_handler = logging.FileHandler(LOG_FILE, encoding="utf-8")
+        file_handler = RotatingFileHandler(
+            LOG_FILE,
+            maxBytes=LOG_MAX_BYTES,
+            backupCount=LOG_BACKUP_COUNT,
+            encoding="utf-8",
+        )
         file_handler.setLevel(log_level)
         file_handler.setFormatter(log_format)
         logger.addHandler(file_handler)

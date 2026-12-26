@@ -1,10 +1,11 @@
 import uuid
 
-from sqlalchemy import or_
-from sqlalchemy.orm import Session, aliased
+from sqlalchemy import func, or_
+from sqlalchemy.orm import Query, Session, aliased, joinedload
 
 from app.models.carpeta_compartida import CarpetaCompartida
 from app.models.carpeta_favorita import CarpetaFavorita
+from app.models.file import File
 from app.models.folder import Folder
 from app.models.user import User
 
@@ -221,7 +222,7 @@ def get_folders_inside_folder_paginadas(
 
 def get_folders_user_raiz_sorted(
     id_usuario: uuid.UUID, db: Session, busqueda: str | None = None
-) -> list[tuple[Folder, bool]]:
+) -> Query:
     # Mostrar en la raíz carpetas que han sido restauradas (la carpeta no tiene fecha de eliminación, pero su padre sí)
     CarpetaPadre = aliased(Folder)
 
@@ -236,6 +237,7 @@ def get_folders_user_raiz_sorted(
 
     query = (
         db.query(Folder, exists_favorito.label("favorito"))
+        .options(joinedload(Folder.usuario))
         .outerjoin(CarpetaPadre)
         .filter(
             Folder.id_usuario == id_usuario,
@@ -245,9 +247,13 @@ def get_folders_user_raiz_sorted(
     )
 
     if busqueda:
-        query = query.filter(Folder.nombre_original.ilike(f"%{busqueda}%"))
+        query = query.filter(
+            Folder.nombre_original.icontains(busqueda, autoescape=True)
+        )
 
-    return query.order_by(Folder.fecha_creacion.desc()).all()
+    return query.order_by(
+        func.lower(Folder.nombre_original).asc(), Folder.fecha_creacion.desc()
+    )
 
 
 # O propietario o usuario con permisos (acordarme de cambiarlo en algún momento en el resto de queries antiguas)
@@ -256,7 +262,7 @@ def get_folders_inside_folder_sorted(
     id_usuario: uuid.UUID,
     db: Session,
     busqueda: str | None = None,
-) -> list[tuple[Folder, bool]]:
+) -> Query:
     exists_favorito = (
         db.query(CarpetaFavorita.id)
         .filter(
@@ -266,24 +272,31 @@ def get_folders_inside_folder_sorted(
         .exists()
     )
 
-    query = db.query(Folder, exists_favorito.label("favorito")).filter(
-        Folder.id_carpeta == id_carpeta, Folder.fecha_eliminacion == None
+    query = (
+        db.query(Folder, exists_favorito.label("favorito"))
+        .options(joinedload(Folder.usuario))
+        .filter(Folder.id_carpeta == id_carpeta, Folder.fecha_eliminacion == None)
     )
 
     if busqueda:
-        query = query.filter(Folder.nombre_original.ilike(f"%{busqueda}%"))
+        query = query.filter(
+            Folder.nombre_original.icontains(busqueda, autoescape=True)
+        )
 
-    return query.order_by(Folder.fecha_creacion.desc()).all()
+    return query.order_by(
+        func.lower(Folder.nombre_original).asc(), Folder.fecha_creacion.desc()
+    )
 
 
 def get_all_folders_trash_raiz_sorted(
     id_usuario: uuid.UUID, db: Session, busqueda: str | None = None
-) -> list[Folder]:
+) -> Query:
     # Obtener carpetas que están eliminadas y están en la raíz o las que están eliminadas pero su carpeta no lo está
     CarpetaPadre = aliased(Folder)
 
     query = (
         db.query(Folder)
+        .options(joinedload(Folder.usuario))
         .outerjoin(CarpetaPadre, Folder.id_carpeta == CarpetaPadre.id)
         .filter(
             Folder.id_usuario == id_usuario,
@@ -293,9 +306,13 @@ def get_all_folders_trash_raiz_sorted(
     )
 
     if busqueda:
-        query = query.filter(Folder.nombre_original.ilike(f"%{busqueda}%"))
+        query = query.filter(
+            Folder.nombre_original.icontains(busqueda, autoescape=True)
+        )
 
-    return query.order_by(Folder.fecha_eliminacion.desc()).all()
+    return query.order_by(
+        func.lower(Folder.nombre_original).asc(), Folder.fecha_eliminacion.desc()
+    )
 
 
 def get_folders_inside_folder_trash_sorted(
@@ -303,16 +320,20 @@ def get_folders_inside_folder_trash_sorted(
     id_usuario: uuid.UUID,
     db: Session,
     busqueda: str | None = None,
-) -> list[Folder]:
+) -> Query:
     query = (
         db.query(Folder)
-        .outerjoin(CarpetaCompartida, CarpetaCompartida.id_carpeta == Folder.id)
+        .options(joinedload(Folder.usuario))
         .filter(
             Folder.id_carpeta == id_carpeta,
             Folder.fecha_eliminacion != None,
             or_(
                 Folder.id_usuario == id_usuario,
-                CarpetaCompartida.id_receptor == id_usuario,
+                Folder.id.in_(
+                    db.query(CarpetaCompartida.id_carpeta).filter(
+                        CarpetaCompartida.id_receptor == id_usuario
+                    )
+                ),
                 Folder.id_carpeta.in_(
                     db.query(CarpetaCompartida.id_carpeta).filter(
                         CarpetaCompartida.id_receptor == id_usuario
@@ -323,6 +344,27 @@ def get_folders_inside_folder_trash_sorted(
     )
 
     if busqueda:
-        query = query.filter(Folder.nombre_original.ilike(f"%{busqueda}%"))
+        query = query.filter(
+            Folder.nombre_original.icontains(busqueda, autoescape=True)
+        )
 
-    return query.order_by(Folder.fecha_creacion.desc()).all()
+    return query.order_by(
+        func.lower(Folder.nombre_original).asc(), Folder.fecha_creacion.desc()
+    )
+
+
+def get_tamano_total_carpeta(carpeta: Folder, db: Session) -> int:
+    resultado = (
+        db.query(func.sum(File.tamaño_bytes))
+        .filter(
+            File.id_usuario == carpeta.id_usuario,
+            File.fecha_eliminacion == None,
+            File.path.startswith(f"{carpeta.path}/", autoescape=True),
+        )
+        .first()
+    )
+
+    if resultado and resultado[0]:
+        return int(resultado[0])
+
+    return 0

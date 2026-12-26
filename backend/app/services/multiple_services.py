@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
+from app.config import config
 from app.models import exceptions as ex
 from app.models.archivo_compartido import ArchivoCompartido
 from app.models.archivo_favorito import ArchivoFavorito
@@ -31,7 +32,10 @@ from app.services import (
     storage,
     user_services,
 )
-from app.utils.path_security import sanear_nombre_archivo_zip
+from app.utils.path_security import (
+    obtener_nombre_unico_zip,
+    sanear_nombre_archivo_zip,
+)
 
 
 def añadir_multiples_items_papelera(
@@ -84,13 +88,17 @@ def añadir_multiples_items_papelera(
 
                 db.query(Folder).filter(
                     Folder.id_usuario == usuario.id,
-                    or_(Folder.path == path_padre, Folder.path.like(f"{path_padre}/%")),
+                    or_(
+                        Folder.path == path_padre,
+                        Folder.path.startswith(f"{path_padre}/", autoescape=True),
+                    ),
                 ).update(
                     {Folder.fecha_eliminacion: fecha_actual}, synchronize_session=False
                 )
 
                 db.query(File).filter(
-                    File.id_usuario == usuario.id, File.path.like(f"{path_padre}/%")
+                    File.id_usuario == usuario.id,
+                    File.path.startswith(f"{path_padre}/", autoescape=True),
                 ).update(
                     {File.fecha_eliminacion: fecha_actual}, synchronize_session=False
                 )
@@ -179,11 +187,15 @@ def restaurar_multiples_items_papelera(
 
                 db.query(Folder).filter(
                     Folder.id_usuario == usuario.id,
-                    or_(Folder.path == path_padre, Folder.path.like(f"{path_padre}/%")),
+                    or_(
+                        Folder.path == path_padre,
+                        Folder.path.startswith(f"{path_padre}/", autoescape=True),
+                    ),
                 ).update({Folder.fecha_eliminacion: None}, synchronize_session=False)
 
                 db.query(File).filter(
-                    File.id_usuario == usuario.id, File.path.like(f"{path_padre}/%")
+                    File.id_usuario == usuario.id,
+                    File.path.startswith(f"{path_padre}/", autoescape=True),
                 ).update({File.fecha_eliminacion: None}, synchronize_session=False)
 
         except Exception as e1:
@@ -271,35 +283,70 @@ def descargar_multiples_items(
     items: list[multiple_schemas.ItemMultipleRequest], usuario: User, db: Session
 ) -> str:
     """
-    ArchivoNoEncontradoException, CarpetaNoEncontradaException
+    ArchivoNoEncontradoException, CarpetaNoEncontradaException, TamañoZipExcedidoException
     """
+    elementos_validados: list[tuple[str, File | Folder]] = []
+    total_bytes = 0
+
+    for item in items:
+        if item.tipo == "archivo":
+            archivo: File = file_services.obtener_archivo_permisos(
+                id_archivo=item.id, usuario=usuario, db=db
+            )
+
+            if archivo.tamaño_bytes:
+                total_bytes += archivo.tamaño_bytes
+
+            elementos_validados.append(("archivo", archivo))
+        else:
+            carpeta: Folder = folder_services.obtener_carpeta_usuario_permisos(
+                id_carpeta=item.id, usuario=usuario, db=db
+            )
+
+            total_bytes += folder_repo.get_tamano_total_carpeta(carpeta=carpeta, db=db)
+
+            elementos_validados.append(("carpeta", carpeta))
+
+    if total_bytes > config.ZIP_TAMANO_LIMITE:
+        raise ex.TamañoZipExcedidoException(
+            "El tamaño total de los elementos seleccionados supera el límite permitido para generar el ZIP"
+        )
+
     fd, zip_path = tempfile.mkstemp(suffix=".zip")
     os.close(fd)
 
     try:
         with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zipf:
             archivos_s3: list[tuple[str, str]] = []
+            nombres_usados: set[str] = set()
 
-            for item in items:
-                if item.tipo == "archivo":
-                    archivo: File = file_services.obtener_archivo_permisos(
-                        id_archivo=item.id, usuario=usuario, db=db
-                    )
-
-                    arcname = sanear_nombre_archivo_zip(archivo.nombre_original)
+            for tipo, elemento in elementos_validados:
+                if tipo == "archivo":
+                    archivo = elemento
+                    nombre_seguro = sanear_nombre_archivo_zip(archivo.nombre_original)
 
                     if archivo.path.startswith("s3://"):
+                        arcname = obtener_nombre_unico_zip(
+                            nombre=nombre_seguro,
+                            path_base="",
+                            nombres_usados=nombres_usados,
+                        )
                         archivos_s3.append((archivo.path, arcname))
                     elif os.path.exists(archivo.path):
+                        arcname = obtener_nombre_unico_zip(
+                            nombre=nombre_seguro,
+                            path_base="",
+                            nombres_usados=nombres_usados,
+                        )
                         zipf.write(archivo.path, arcname=arcname)
 
                 else:
-                    carpeta: Folder = folder_services.obtener_carpeta_usuario_permisos(
-                        id_carpeta=item.id, usuario=usuario, db=db
-                    )
-
+                    carpeta = elemento
                     folder_services.añadir_carpeta_a_zip(
-                        zipf=zipf, carpeta=carpeta, path_base=""
+                        zipf=zipf,
+                        carpeta=carpeta,
+                        path_base="",
+                        nombres_usados=nombres_usados,
                     )
 
             folder_services.añadir_archivos_s3_zip(zipf, archivos_s3)

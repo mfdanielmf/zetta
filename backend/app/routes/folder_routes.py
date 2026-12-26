@@ -250,6 +250,8 @@ def download_folder(
         )
     except ex.CarpetaNoEncontradaException as e1:
         raise HTTPException(404, detail=str(e1))
+    except ex.TamañoZipExcedidoException as e2:
+        raise HTTPException(413, detail=str(e2))
     except Exception:
         raise HTTPException(500, detail="Error interno al generar el ZIP")
 
@@ -372,12 +374,9 @@ def upload_file_to_folder(
     usuario: User = Depends(get_current_user),
 ):
     try:
-        archivos: list[File] = []
-        for file in file_upload:
-            archivo_db: File = folder_services.guardar_archivo_carpeta(
-                id_carpeta=id_carpeta, file_upload=file, db=db, usuario=usuario
-            )
-            archivos.append(archivo_db)
+        archivos: list[File] = folder_services.guardar_archivos_carpeta(
+            id_carpeta=id_carpeta, file_uploads=file_upload, db=db, usuario=usuario
+        )
 
         return {
             "msg": "Archivos subidos correctamente",
@@ -397,12 +396,16 @@ def upload_file_to_folder(
         }
     except ex.TamañoExcedidoException as e1:
         raise HTTPException(413, str(e1))
+    except ex.CuotaExcedidaException as e1:
+        raise HTTPException(413, str(e1))
     except ex.TipoArchivoNoPermitidoException as e2:
         raise HTTPException(415, str(e2))
     except ex.CarpetaNoEncontradaException as e3:
         raise HTTPException(404, str(e3))
     except ex.NombreYaUsadoException as e4:
         raise HTTPException(409, str(e4))
+    except ex.NombreInvalidoException as e5:
+        raise HTTPException(400, str(e5))
 
 
 @folder_router.get(

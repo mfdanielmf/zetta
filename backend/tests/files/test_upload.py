@@ -1,13 +1,13 @@
 import io
 import uuid
-from unittest.mock import AsyncMock, patch
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
+from app.config import config
 from app.main import app
 from app.middleware.auth_middleware import get_current_user
 from app.models.exceptions import (
-    IdYaUsadaException,
     NombreYaUsadoException,
     TamañoExcedidoException,
     TipoArchivoNoPermitidoException,
@@ -35,8 +35,8 @@ def test_subir_archivo():
         usuario=usuario_falso
     )
 
-    with patch("app.routes.file_routes.file_services.guardar_archivo") as mock_guardar:
-        mock_guardar.return_value = archivo_falso
+    with patch("app.routes.file_routes.file_services.guardar_archivos") as mock_guardar:
+        mock_guardar.return_value = [archivo_falso]
 
         response = client.post("/api/files", files={
             "file_upload": ("test.txt", io.BytesIO(b"Test"), "text/plain")
@@ -91,8 +91,8 @@ def test_subir_varios_archivos():
 
     archivos_falsos = [archivo_falso, archivo_falso2]
 
-    with patch("app.routes.file_routes.file_services.guardar_archivo") as mock_guardar:
-        mock_guardar.side_effect = archivos_falsos
+    with patch("app.routes.file_routes.file_services.guardar_archivos") as mock_guardar:
+        mock_guardar.return_value = archivos_falsos
 
         response = client.post("/api/files", files=[
             ("file_upload", ("test1.txt", io.BytesIO(b"Test1"), "text/plain")),
@@ -115,7 +115,7 @@ def test_subir_varios_archivos():
 def test_subir_archivo_nombre_usado():
     app.dependency_overrides[get_current_user] = override_get_current_user
 
-    with patch("app.routes.file_routes.file_services.guardar_archivo") as mock_guardar:
+    with patch("app.routes.file_routes.file_services.guardar_archivos") as mock_guardar:
         mock_guardar.side_effect = NombreYaUsadoException(
             "Ya hay un archivo con ese nombre")
 
@@ -132,7 +132,7 @@ def test_subir_archivo_nombre_usado():
 def test_subir_archivo_tamaño_excedido():
     app.dependency_overrides[get_current_user] = override_get_current_user
 
-    with patch("app.routes.file_routes.file_services.guardar_archivo") as mock_guardar:
+    with patch("app.routes.file_routes.file_services.guardar_archivos") as mock_guardar:
         mock_guardar.side_effect = TamañoExcedidoException(
             "Has excedido el tamaño máximo de subida")
 
@@ -150,7 +150,7 @@ def test_subir_archivo_tamaño_excedido():
 def test_subir_archivo_tipo_no_permitido():
     app.dependency_overrides[get_current_user] = override_get_current_user
 
-    with patch("app.routes.file_routes.file_services.guardar_archivo") as mock_guardar:
+    with patch("app.routes.file_routes.file_services.guardar_archivos") as mock_guardar:
         mock_guardar.side_effect = TipoArchivoNoPermitidoException(
             "Extensión '.exe' no permitida")
 
@@ -160,5 +160,41 @@ def test_subir_archivo_tipo_no_permitido():
 
     assert response.status_code == 415
     assert response.json()["detail"] == "Extensión '.exe' no permitida"
+
+    app.dependency_overrides.clear()
+
+
+def test_subir_archivo_cuota_excedida():
+    app.dependency_overrides[get_current_user] = override_get_current_user
+
+    with (
+        patch(
+            "app.services.file_services.folder_repo.bloquear_arbol_usuario",
+            autospec=True,
+        ) as mock_lock,
+        patch(
+            "app.services.file_services.file_repo.get_file_by_name_in_folder",
+            autospec=True,
+            return_value=None,
+        ),
+        patch(
+            "app.services.file_services.file_repo.get_espacio_usado_usuario",
+            autospec=True,
+            return_value=config.CUOTA_USUARIO_BYTES - 5,
+        ),
+        patch("app.services.file_services.st.guardar", autospec=True) as mock_save,
+    ):
+        response = client.post(
+            "/api/files",
+            files=[
+                ("file_upload", ("uno.txt", io.BytesIO(b"123"), "text/plain")),
+                ("file_upload", ("dos.txt", io.BytesIO(b"456"), "text/plain")),
+            ],
+        )
+
+    assert response.status_code == 413
+    assert response.json()["detail"] == "Has excedido tu cuota máxima de almacenamiento"
+    mock_lock.assert_called_once()
+    mock_save.assert_not_called()
 
     app.dependency_overrides.clear()

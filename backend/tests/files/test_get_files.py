@@ -23,7 +23,10 @@ def test_get_archivos_sin_login():
 def test_get_archivos_usuario_sin_uploads():
     app.dependency_overrides[get_current_user] = override_get_current_user
 
-    response = client.get("/api/files?page=1&limit=25")
+    with patch("app.routes.file_routes.file_services.obtener_archivos_usuario_paginados") as mock_obtener:
+        mock_obtener.return_value = (0, [])
+
+        response = client.get("/api/files?page=1&limit=25")
 
     assert response.status_code == 200
     json_response = response.json()

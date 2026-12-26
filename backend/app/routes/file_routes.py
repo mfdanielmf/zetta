@@ -64,12 +64,9 @@ def upload_file(
     usuario: User = Depends(get_current_user),
 ):
     try:
-        archivos: list[File] = []
-        for file in file_upload:
-            archivo_db: File = file_services.guardar_archivo(
-                file_upload=file, db=db, usuario=usuario
-            )
-            archivos.append(archivo_db)
+        archivos: list[File] = file_services.guardar_archivos(
+            file_uploads=file_upload, db=db, usuario=usuario
+        )
 
         return {
             "msg": "Archivos guardados con éxito",
@@ -89,8 +86,12 @@ def upload_file(
         }
     except ex.TamañoExcedidoException as e1:
         raise HTTPException(413, str(e1))
+    except ex.CuotaExcedidaException as e1:
+        raise HTTPException(413, str(e1))
     except ex.TipoArchivoNoPermitidoException as e2:
         raise HTTPException(415, str(e2))
+    except ex.NombreInvalidoException as e3:
+        raise HTTPException(400, str(e3))
     except ex.NombreYaUsadoException as e4:
         raise HTTPException(409, str(e4))
 

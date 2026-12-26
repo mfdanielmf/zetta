@@ -7,11 +7,12 @@ from fastapi import UploadFile
 from sqlalchemy.orm import Session
 
 from app.config import config
+from app.core.logging_config import logger
 from app.models import exceptions as ex
 from app.models.file import File
 from app.models.folder import Folder
 from app.models.user import User
-from app.repositories import file_repo, shared_file_repo
+from app.repositories import file_repo, folder_repo, shared_file_repo
 from app.services import folder_services
 from app.services import storage as st
 from app.utils.upload_validation import validar_archivo
@@ -62,39 +63,88 @@ def obtener_archivos_papelera_raiz(usuario: User, db: Session) -> list[File]:
     return file_repo.get_all_files_trash_raiz(id_usuario=usuario.id, db=db)
 
 
-def guardar_archivo(file_upload: UploadFile, db: Session, usuario: User) -> File:
+def guardar_archivos(
+    file_uploads: list[UploadFile], db: Session, usuario: User
+) -> list[File]:
     """
-    TamañoExcedidoException, NombreYaUsadoException, TipoArchivoNoPermitidoException
+    TamañoExcedidoException, CuotaExcedidaException, NombreYaUsadoException,
+    TipoArchivoNoPermitidoException, NombreInvalidoException
     """
-    tamano = validar_archivo(file_upload)
+    archivos_preparados: list[tuple[UploadFile, int, str]] = []
+    nombres_en_lote: set[str] = set()
 
-    nombre_original: str = file_upload.filename
+    # Validar todo el lote antes de escribir en storage o en BD.
+    for file_upload in file_uploads:
+        tamano = validar_archivo(file_upload)
+        nombre_original: str = file_upload.filename
 
-    # Si hay un archivo con el mismo nombre en la raiz (no tiene id_carpeta), salimos
-    if file_repo.get_file_by_name_in_folder(
-        nombre_original=nombre_original, usuario=usuario, db=db
-    ):
-        raise ex.NombreYaUsadoException(
-            f"Ya hay un archivo con el nombre '{nombre_original}'. Cambia el nombre"
+        if nombre_original in nombres_en_lote:
+            raise ex.NombreYaUsadoException(
+                f"Ya hay un archivo con el nombre '{nombre_original}'. Cambia el nombre"
+            )
+
+        nombres_en_lote.add(nombre_original)
+        archivos_preparados.append((file_upload, tamano, nombre_original))
+
+    folder_repo.bloquear_arbol_usuario(usuario=usuario, db=db)
+
+    for _, _, nombre_original in archivos_preparados:
+        if file_repo.get_file_by_name_in_folder(
+            nombre_original=nombre_original, usuario=usuario, db=db
+        ):
+            raise ex.NombreYaUsadoException(
+                f"Ya hay un archivo con el nombre '{nombre_original}'. Cambia el nombre"
+            )
+
+    tamano_total_lote = 0
+    for _, tamano, _ in archivos_preparados:
+        tamano_total_lote += tamano
+
+    espacio_usado = file_repo.get_espacio_usado_usuario(id_usuario=usuario.id, db=db)
+
+    if espacio_usado + tamano_total_lote > config.CUOTA_USUARIO_BYTES:
+        raise ex.CuotaExcedidaException(
+            "Has excedido tu cuota máxima de almacenamiento"
         )
 
-    id_archivo = uuid.uuid4()
+    archivos_creados: list[File] = []
+    try:
+        for file_upload, tamano, nombre_original in archivos_preparados:
+            id_archivo = uuid.uuid4()
 
-    ruta_guardado = st.guardar(
-        file_upload=file_upload, id_archivo=id_archivo, usuario=usuario
-    )
+            ruta_guardado = st.guardar(
+                file_upload=file_upload, id_archivo=id_archivo, usuario=usuario
+            )
 
-    archivo: File = File(
-        id=id_archivo,
-        nombre_original=nombre_original,
-        path=str(ruta_guardado),
-        id_usuario=usuario.id,
-        tamaño_bytes=tamano,
-    )
+            archivo = File(
+                id=id_archivo,
+                nombre_original=nombre_original,
+                path=str(ruta_guardado),
+                id_usuario=usuario.id,
+                tamaño_bytes=tamano,
+            )
 
-    archivo_db: File = file_repo.insert_file_db(archivo=archivo, db=db)
+            archivos_creados.append(archivo)
+            db.add(archivo)
 
-    return archivo_db
+        db.commit()
+    except Exception:
+        db.rollback()
+
+        for archivo in archivos_creados:
+            try:
+                st.eliminar_archivo_storage(archivo=archivo)
+            except ex.EliminarDiscoException:
+                logger.exception(
+                    "No se pudo limpiar el archivo huérfano '%s' en storage tras error en subida",
+                    archivo.path,
+                )
+        raise
+
+    for archivo in archivos_creados:
+        db.refresh(archivo)
+
+    return archivos_creados
 
 
 def descargar_archivo(
@@ -107,7 +157,9 @@ def descargar_archivo(
         id_archivo=id_archivo, usuario=usuario, db=db
     )
 
-    url_descarga, es_s3 = st.descargar_archivo_storage(path_archivo=archivo.path)
+    url_descarga, es_s3 = st.descargar_archivo_storage(
+        path_archivo=archivo.path, nombre_original=archivo.nombre_original
+    )
 
     return DescargaArchivo(
         url_descarga=url_descarga, nombre_original=archivo.nombre_original, es_s3=es_s3

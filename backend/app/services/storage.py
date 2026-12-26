@@ -4,6 +4,7 @@ import uuid
 from pathlib import Path
 from shutil import copyfileobj
 from typing import BinaryIO, NamedTuple
+from urllib.parse import quote
 
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import UploadFile
@@ -199,7 +200,26 @@ def _eliminar_path_archivo(path: str) -> None:
         raise EliminarDiscoException("Error al eliminar el archivo del almacenamiento")
 
 
-def descargar_archivo_storage(path_archivo: str) -> DescargaStorage:
+def _construir_content_disposition(nombre: str) -> str:
+    nombre_limpio = (
+        nombre.replace("\r", "").replace("\n", "").replace("/", "_").replace("\\", "_")
+    )
+    nombre_ascii = (
+        nombre_limpio.encode("ascii", "ignore").decode("ascii").replace('"', "_")
+    )
+    if not nombre_ascii:
+        nombre_ascii = "download"
+    nombre_codificado = quote(nombre_limpio, safe="")
+    if nombre_ascii == nombre_limpio:
+        return f'attachment; filename="{nombre_ascii}"'
+    return (
+        f"attachment; filename=\"{nombre_ascii}\"; filename*=UTF-8''{nombre_codificado}"
+    )
+
+
+def descargar_archivo_storage(
+    path_archivo: str, nombre_original: str
+) -> DescargaStorage:
     """
     ArchivoNoEncontradoException
     """
@@ -209,7 +229,14 @@ def descargar_archivo_storage(path_archivo: str) -> DescargaStorage:
 
         url_descarga = _obtener_cliente_s3().generate_presigned_url(
             "get_object",
-            Params={"Bucket": bucket, "Key": key},
+            Params={
+                "Bucket": bucket,
+                "Key": key,
+                "ResponseContentDisposition": _construir_content_disposition(
+                    nombre_original
+                ),
+                "ResponseContentType": "application/octet-stream",
+            },
             ExpiresIn=120,  # 2 min
         )
 

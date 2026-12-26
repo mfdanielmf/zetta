@@ -4,7 +4,8 @@
 .gitattributes
 
 # Docker
-Dockerfile
+Dockerfile*
+docker-compose*.yml
 .dockerignore
 
 # Python
@@ -38,11 +39,13 @@ wheels/
 MANIFEST
 
 # Testing / coverage
+tests/
 .pytest_cache/
 .coverage
 htmlcov/
 .mypy_cache/
 .ruff_cache/
+ruff.toml
 
 # IDEs
 .vscode/
@@ -58,6 +61,7 @@ tmp/
 .tmp/
 temp/
 logs/
+*.log
 
 # Environment / secrets
 **/.env
