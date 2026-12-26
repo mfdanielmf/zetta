@@ -601,7 +601,7 @@ async function mandarItemPapelera(idItem: string, tipo: 'file' | 'folder') {
                   Descargar
                 </DropdownMenuItem>
                 <DropdownMenuItem
-                  v-if="esPropietario(item.nombre_usuario)"
+                  v-if="esPropietario(item.id_usuario)"
                   class="hover:cursor-pointer"
                   @click="
                     item.tipo === 'folder'
@@ -613,7 +613,7 @@ async function mandarItemPapelera(idItem: string, tipo: 'file' | 'folder') {
                   Compartir
                 </DropdownMenuItem>
                 <DropdownMenuItem
-                  v-if="esPropietario(item.nombre_usuario)"
+                  v-if="esPropietario(item.id_usuario)"
                   class="hover:cursor-pointer"
                   @click="mandarItemPapelera(item.id, item.tipo)"
                 >
