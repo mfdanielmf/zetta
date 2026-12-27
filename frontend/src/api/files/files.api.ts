@@ -15,14 +15,14 @@ const URL = '/api/files'
 
 export default {
   obtenerArchivosUsuario() {
-    return api().get<GetFilesResponse>(URL)
+    return api.get<GetFilesResponse>(URL)
   },
   async subirArchivosUsuario(data: FormData) {
     const uploadStore = useUploadStore()
     uploadStore.estado = 'subiendo'
 
     try {
-      const res = await api().post<PostFilesResponse>(URL, data, {
+      const res = await api.post<PostFilesResponse>(URL, data, {
         onUploadProgress: ({ loaded, total }) => {
           uploadStore.setPorcentaje(loaded, total ?? 0)
         },
@@ -43,7 +43,7 @@ export default {
     downloadStore.estado = 'preparando'
     downloadStore.nombreDescarga = nombre
 
-    return api().get<Blob>(`${URL}/${id}`, {
+    return api.get<Blob>(`${URL}/${id}`, {
       responseType: 'blob',
       onDownloadProgress: ({ loaded, total, event }) => {
         const xhr = event?.target as XMLHttpRequest | null | undefined
@@ -70,15 +70,15 @@ export default {
     })
   },
   mandarArchivoPapelera(idArchivo: string) {
-    return api().delete<SendFileTrashResponse>(URL + `/${idArchivo}`)
+    return api.delete<SendFileTrashResponse>(URL + `/${idArchivo}`)
   },
   obtenerArchivosPapelera() {
-    return api().get<GetFilesTrashResponse>(URL + '/trash')
+    return api.get<GetFilesTrashResponse>(URL + '/trash')
   },
   restaurarArchivoPapelera(idArchivo: string) {
-    return api().put<RestoreFileResponse>(URL + `/${idArchivo}/restaurar`)
+    return api.put<RestoreFileResponse>(URL + `/${idArchivo}/restaurar`)
   },
   eliminarArchivoPermanente(idArchivo: string) {
-    return api().delete<DeleteFilePermanentResponse>(URL + `/trash/${idArchivo}`)
+    return api.delete<DeleteFilePermanentResponse>(URL + `/trash/${idArchivo}`)
   },
 }
