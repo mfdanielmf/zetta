@@ -1,26 +1,13 @@
 import {
   deleteFilePermanentService,
-  getFilesTrashService,
-  getFilesUserService,
   insertarFilesService,
   restoreFileService,
   sendFileTrashService,
 } from '@/services/file.services'
 import { useAuthStore } from '@/stores/auth.store'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
+import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import axios from 'axios'
-import { computed } from 'vue'
 import { toast } from 'vue-sonner'
-
-export function useGetFilesUser() {
-  const authStore = useAuthStore()
-
-  return useQuery({
-    queryKey: ['archivos', authStore.usuario?.id],
-    queryFn: () => getFilesUserService(),
-    enabled: computed(() => !!authStore.usuario?.id),
-  })
-}
 
 export function useInsertFiles() {
   const queryClient = useQueryClient()
@@ -75,16 +62,6 @@ export function useMoveFileTrash() {
         toast.error('Error al eliminar el archivo')
       }
     },
-  })
-}
-
-export function useGetFilesTrash() {
-  const authStore = useAuthStore()
-
-  return useQuery({
-    queryKey: ['archivosPapelera', authStore.usuario?.id],
-    queryFn: () => getFilesTrashService(),
-    enabled: computed(() => !!authStore.usuario?.id),
   })
 }
 

@@ -2,20 +2,13 @@ import {
   crearCarpetaAnidadaService,
   crearCarpetasService,
   deleteFolderPermanentService,
-  obtenerArchivosCarpetaPapeleraService,
-  obtenerArchivosCarpetaService,
-  obtenerCarpetasAnidadasPapeleraService,
-  obtenerCarpetasAnidadasService,
-  obtenerCarpetasPapeleraService,
-  obtenerCarpetasService,
   restoreFolderService,
   sendFolderTrashService,
   subirArchivoCarpetaService,
 } from '@/services/folder.services'
 import { useAuthStore } from '@/stores/auth.store'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
+import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import axios from 'axios'
-import { computed, toValue, type ComputedRef } from 'vue'
 import { toast } from 'vue-sonner'
 
 export function useCreateFolder() {
@@ -35,26 +28,6 @@ export function useCreateFolder() {
         toast.error('Error al crear la carpeta')
       }
     },
-  })
-}
-
-export function useGetFoldersUser() {
-  const authStore = useAuthStore()
-
-  return useQuery({
-    queryKey: ['carpetas', authStore.usuario?.id],
-    queryFn: () => obtenerCarpetasService(),
-    enabled: computed(() => !!authStore.usuario?.id),
-  })
-}
-
-export function useGetFilesFolder(idCarpeta: ComputedRef<string>) {
-  const authStore = useAuthStore()
-
-  return useQuery({
-    queryKey: ['archivosCarpeta', authStore.usuario?.id, () => toValue(idCarpeta)],
-    queryFn: () => obtenerArchivosCarpetaService(toValue(idCarpeta)),
-    enabled: computed(() => !!authStore.usuario?.id && !!toValue(idCarpeta)),
   })
 }
 
@@ -109,16 +82,6 @@ export function useCreateFolderAnidada() {
   })
 }
 
-export function useGetFoldersAnidadas(idCarpeta: ComputedRef<string>) {
-  const authStore = useAuthStore()
-
-  return useQuery({
-    queryKey: ['carpetasAnidadas', authStore.usuario?.id, () => toValue(idCarpeta)],
-    queryFn: () => obtenerCarpetasAnidadasService(toValue(idCarpeta)),
-    enabled: computed(() => !!authStore.usuario?.id && !!toValue(idCarpeta)),
-  })
-}
-
 export function useMoveFolderTrash() {
   const queryClient = useQueryClient()
   const authStore = useAuthStore()
@@ -155,16 +118,6 @@ export function useMoveFolderTrash() {
         toast.error('Error al eliminar la carpeta')
       }
     },
-  })
-}
-
-export function useGetFoldersTrash() {
-  const authStore = useAuthStore()
-
-  return useQuery({
-    queryKey: ['carpetasPapelera', authStore.usuario?.id],
-    queryFn: () => obtenerCarpetasPapeleraService(),
-    enabled: computed(() => !!authStore.usuario?.id),
   })
 }
 
@@ -229,25 +182,5 @@ export function useDeleteFolderPermanent() {
         toast.error('Error al eliminar la carpeta')
       }
     },
-  })
-}
-
-export function useGetFilesFolderTrash(idCarpeta: ComputedRef<string>) {
-  const authStore = useAuthStore()
-
-  return useQuery({
-    queryKey: ['archivosCarpetaPapelera', authStore.usuario?.id, () => toValue(idCarpeta)],
-    queryFn: () => obtenerArchivosCarpetaPapeleraService(toValue(idCarpeta)),
-    enabled: computed(() => !!authStore.usuario?.id && !!toValue(idCarpeta)),
-  })
-}
-
-export function useGetFoldersAnidadasPapelera(idCarpeta: ComputedRef<string>) {
-  const authStore = useAuthStore()
-
-  return useQuery({
-    queryKey: ['carpetasAnidadasPapelera', authStore.usuario?.id, () => toValue(idCarpeta)],
-    queryFn: () => obtenerCarpetasAnidadasPapeleraService(toValue(idCarpeta)),
-    enabled: computed(() => !!authStore.usuario?.id && !!toValue(idCarpeta)),
   })
 }

@@ -3,8 +3,6 @@ import { useUploadStore } from '@/stores/upload.store'
 import api from '../axios.config'
 import type {
   DeleteFilePermanentResponse,
-  GetFilesResponse,
-  GetFilesTrashResponse,
   PostFilesResponse,
   RestoreFileResponse,
   SendFileTrashResponse,
@@ -14,9 +12,6 @@ import { useDownloadStore } from '@/stores/download.store'
 const URL = '/api/files'
 
 export default {
-  obtenerArchivosUsuario() {
-    return api.get<GetFilesResponse>(URL)
-  },
   async subirArchivosUsuario(data: FormData) {
     const uploadStore = useUploadStore()
     uploadStore.estado = 'subiendo'
@@ -71,9 +66,6 @@ export default {
   },
   mandarArchivoPapelera(idArchivo: string) {
     return api.delete<SendFileTrashResponse>(URL + `/${idArchivo}`)
-  },
-  obtenerArchivosPapelera() {
-    return api.get<GetFilesTrashResponse>(URL + '/trash')
   },
   restaurarArchivoPapelera(idArchivo: string) {
     return api.put<RestoreFileResponse>(URL + `/${idArchivo}/restaurar`)
