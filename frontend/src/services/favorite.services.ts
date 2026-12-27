@@ -9,9 +9,12 @@ export async function obtenerFavoritosService(pagina: number, limite: number, bu
     return req.data
   } catch (e: unknown) {
     if (axios.isAxiosError(e)) {
-      toast.error(e.response?.data?.detail || 'Error al obtener los favoritos')
+      toast.error(e.response?.data?.detail || 'Error al obtener los favoritos', {
+        id: 'error-favorites',
+      })
     } else {
-      toast.error('Error al obtener los favoritos')
+      toast.error('Error al obtener los favoritos', { id: 'error-favorites' })
     }
+    throw e
   }
 }
