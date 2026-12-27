@@ -1,39 +1,30 @@
 <script setup lang="ts">
-import CrearCarpetaDialog from '@/components/folders/CrearCarpetaDialog.vue'
+import ItemAcciones from '@/components/items/ItemAcciones.vue'
+import ItemNombre from '@/components/items/ItemNombre.vue'
+import ItemsBuscador from '@/components/items/ItemsBuscador.vue'
+import ItemsPaginacion from '@/components/items/ItemsPaginacion.vue'
+import ItemsTabla from '@/components/items/ItemsTabla.vue'
+import DescargarSeleccionButton from '@/components/multiple/DescargarSeleccionButton.vue'
 import Button from '@/components/ui/button/Button.vue'
+import Checkbox from '@/components/ui/checkbox/Checkbox.vue'
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  DropdownMenuGroup,
 } from '@/components/ui/dropdown-menu'
-import {
-  Pagination,
-  PaginationContent,
-  PaginationEllipsis,
-  PaginationFirst,
-  PaginationItem,
-  PaginationLast,
-  PaginationNext,
-  PaginationPrevious,
-} from '@/components/ui/pagination'
+import Spinner from '@/components/ui/spinner/Spinner.vue'
+import { TableCell, TableRow } from '@/components/ui/table'
+import { useArrastrarItem } from '@/composables/useArrastrarItem'
+import { useListadoItems } from '@/composables/useListadoItems'
+import { useSeleccionItems } from '@/composables/useSeleccionItems'
 import { useToggleFavoriteMultiple } from '@/queries/useFavoritesQuery'
-
-import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
-
 import { useCreateFolderAnidada, useUploadFileFolder } from '@/queries/useFoldersQuery'
 import { useGetFolderItems } from '@/queries/useItemsQuery'
+import { useMoveSelectedTrash, useShareMultiple } from '@/queries/useMultipleQuery'
 import { useShareFile } from '@/queries/useSharedFilesQuery'
 import { useShareFolder } from '@/queries/useSharedFoldersQuery'
 import {
@@ -41,40 +32,29 @@ import {
   formatDateService,
   formatearTamañoService,
 } from '@/services/file.services'
-
-import config from '@/config/config'
 import { downloadFolderService } from '@/services/folder.services'
 import { useFolderStore } from '@/stores/folder.store'
-import getIconExtension from '@/utils/iconMap'
+import { useSelectedStore } from '@/stores/selected.store'
+import esPropietario from '@/utils/esPropietario'
+import { referenciaItem, type ItemListado } from '@/utils/items'
 import {
   Download,
-  Ellipsis,
-  Folder,
   FolderPlus,
   GripVertical,
   Plus,
-  SearchIcon,
   Share2,
   Star,
   Trash2,
   Upload,
 } from 'lucide-vue-next'
-import { computed, defineAsyncComponent, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
-import { useSelectedStore } from '@/stores/selected.store'
-import { useMoveSelectedTrash, useShareMultiple } from '@/queries/useMultipleQuery'
-import Checkbox from '@/components/ui/checkbox/Checkbox.vue'
-import Spinner from '@/components/ui/spinner/Spinner.vue'
-import { useDownloadStore } from '@/stores/download.store'
-import { downloadMultipleService } from '@/services/multiple.services'
-import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
-import { useDebounceFn } from '@vueuse/core'
-import { useArrastrarItem } from '@/composables/useArrastrarItem'
-import type { ItemMultipleRequest } from '@/api/types/types'
-import esPropietario from '@/utils/esPropietario'
 
 const ArchivoDialog = defineAsyncComponent(() => import('@/components/files/ArchivoDialog.vue'))
+const CrearCarpetaDialog = defineAsyncComponent(
+  () => import('@/components/folders/CrearCarpetaDialog.vue'),
+)
 const CompartirCarpetaDialog = defineAsyncComponent(
   () => import('@/components/folders/CompartirCarpetaDialog.vue'),
 )
@@ -89,25 +69,8 @@ const route = useRoute()
 const router = useRouter()
 const folderStore = useFolderStore()
 const selectedStore = useSelectedStore()
-const downloadStore = useDownloadStore()
 
 const idCarpeta = computed(() => route.params.id as string)
-
-const noData = computed(() => {
-  if (!dataItems.value || dataItems.value.total < 1) {
-    return true
-  }
-
-  return false
-})
-
-const todosSeleccionados = computed(() => {
-  return (
-    dataItems.value?.items &&
-    dataItems.value.items.length > 0 &&
-    selectedStore.itemsSeleccionados.length === dataItems.value.items.length
-  )
-})
 
 const mutacionSubir = useUploadFileFolder()
 const {
@@ -137,29 +100,7 @@ const {
 } = useMoveSelectedTrash()
 const { toggleFavorite, favoriteState } = useToggleFavoriteMultiple()
 
-const pagina = ref<number>(1)
-const limite = config.LIMITE_FETCH
-const busqueda = ref<string>('')
-const busquedaDebounced = ref<string>('')
-const setBusquedaDebounced = useDebounceFn((value: string) => {
-  if (busquedaDebounced.value === value) return
-
-  busquedaDebounced.value = value
-  pagina.value = 1
-}, 500)
-
-watch(busqueda, (nuevoValor: string) => {
-  setBusquedaDebounced(nuevoValor)
-  selectedStore.reset()
-})
-
-watch(idCarpeta, () => {
-  pagina.value = 1
-  busqueda.value = ''
-  busquedaDebounced.value = ''
-  selectedStore.reset()
-})
-
+const { pagina, limite, busqueda, busquedaDebounced } = useListadoItems(idCarpeta)
 const { data: listaItems, isLoading: loadingItems } = useGetFolderItems(
   idCarpeta,
   pagina,
@@ -180,13 +121,15 @@ const {
   sobreCarpeta,
   soltarEnCarpeta,
 } = useArrastrarItem(listaItems)
-const dataItems = computed(() => {
-  if (route.name === 'carpeta') {
-    return itemsOptimistas.value
-  }
 
-  return listaItems.value
-})
+// El arrastre solo está disponible desde Almacenamiento (no desde Favoritos)
+const permiteArrastre = computed(() => route.name === 'carpeta')
+const dataItems = computed(() => (permiteArrastre.value ? itemsOptimistas.value : listaItems.value))
+
+const { todosSeleccionados, seleccionarTodos, estaSeleccionado, toggleSeleccion } =
+  useSeleccionItems(() => dataItems.value?.items)
+
+const noData = computed(() => !dataItems.value || dataItems.value.total < 1)
 
 const carpetaSuperior = computed(() => {
   const indice = folderStore.carpetaActiva.findIndex((carpeta) => carpeta.id === idCarpeta.value)
@@ -205,10 +148,6 @@ const compartirMultipleAbierto = ref<boolean>(false)
 const idCarpetaSeleccionada = ref<string | null>(null)
 const compartirArchivoAbierto = ref<boolean>(false)
 const idArchivoSeleccionado = ref<string | null>(null)
-
-async function descargarArchivo(id: string, nombre: string) {
-  await downloadFileService(id, nombre)
-}
 
 function subirArchivo(formData: FormData) {
   return mutacionSubir.mutateAsync({
@@ -275,10 +214,6 @@ function abrirCompartirArchivo(idArchivo: string) {
   idArchivoSeleccionado.value = idArchivo
 }
 
-async function descargarCarpeta(id: string, nombre: string) {
-  await downloadFolderService(id, nombre)
-}
-
 async function compartirSeleccion(correo: string) {
   try {
     if (selectedStore.hayItems) {
@@ -299,40 +234,6 @@ async function compartirSeleccion(correo: string) {
   } catch {}
 }
 
-function handleSelection(id: string, tipo: 'file' | 'folder') {
-  selectedStore.toggleSeleccionado(id, tipo)
-}
-
-function handleSelectAll(checked: boolean | 'indeterminate') {
-  if (checked && dataItems.value?.items) {
-    const items = dataItems.value.items
-
-    const arr = items?.map((i) => {
-      return {
-        id: i.id,
-        tipo: (i.tipo === 'file' ? 'archivo' : 'carpeta') as 'archivo' | 'carpeta',
-      }
-    })
-
-    selectedStore.seleccionarTodos(arr)
-  } else {
-    selectedStore.reset()
-  }
-}
-
-async function descargarSeleccion() {
-  try {
-    if (selectedStore.hayItems) {
-      await downloadMultipleService(selectedStore.itemsSeleccionados)
-    } else {
-      toast.error('Selecciona items')
-    }
-  } catch {
-  } finally {
-    selectedStore.reset()
-  }
-}
-
 async function mandarPapeleraSeleccion() {
   try {
     if (selectedStore.hayItems) {
@@ -345,16 +246,9 @@ async function mandarPapeleraSeleccion() {
   } catch {}
 }
 
-async function mandarItemPapelera(idItem: string, tipo: 'file' | 'folder') {
+async function mandarItemPapelera(item: ItemListado) {
   try {
-    const data: ItemMultipleRequest = [
-      {
-        id: idItem,
-        tipo: tipo === 'file' ? 'archivo' : 'carpeta',
-      },
-    ]
-
-    await mutatePapeleraSelected(data)
+    await mutatePapeleraSelected([referenciaItem(item)])
   } catch {}
 }
 </script>
@@ -389,36 +283,15 @@ async function mandarItemPapelera(idItem: string, tipo: 'file' | 'folder') {
           </DropdownMenuContent>
         </DropdownMenu>
 
-        <InputGroup>
-          <InputGroupInput placeholder="Buscar..." v-model="busqueda" id="busqueda" />
-          <InputGroupAddon>
-            <SearchIcon />
-          </InputGroupAddon>
-          <InputGroupAddon align="inline-end">
-            <Spinner v-if="loadingItems" />
-            <span v-else>
-              {{ dataItems?.total ?? 0 }}
-              {{ (dataItems?.total ?? 0) === 1 ? 'resultado' : 'resultados' }}</span
-            >
-          </InputGroupAddon>
-        </InputGroup>
+        <ItemsBuscador v-model="busqueda" :cargando="loadingItems" :total="dataItems?.total ?? 0" />
       </div>
 
       <div class="flex items-center gap-4" v-if="selectedStore.hayItems">
+        <DescargarSeleccionButton />
+
         <Button variant="outline" class="cursor-pointer" @click="compartirMultipleAbierto = true">
           <Share2 />
           Compartir
-        </Button>
-
-        <Button
-          variant="outline"
-          class="cursor-pointer"
-          @click="descargarSeleccion"
-          :disabled="downloadStore.descargandoMultiple"
-        >
-          <Spinner v-if="downloadStore.descargandoMultiple" />
-          <Download v-else />
-          {{ downloadStore.descargandoMultiple ? 'Descargando...' : 'Descargar' }}
         </Button>
 
         <Button
@@ -459,7 +332,7 @@ async function mandarItemPapelera(idItem: string, tipo: 'file' | 'folder') {
       @compartir-seleccionado="compartirSeleccion"
     />
 
-    <div v-if="route.name === 'carpeta' && arrastrado" class="flex flex-wrap gap-2">
+    <div v-if="permiteArrastre && arrastrado" class="flex flex-wrap gap-2">
       <div
         v-if="carpetaSuperior"
         class="rounded-md border border-dashed px-3 py-2 text-sm"
@@ -486,7 +359,7 @@ async function mandarItemPapelera(idItem: string, tipo: 'file' | 'folder') {
         aria-hidden="true"
         class="pointer-events-none fixed z-50 -mt-3 -translate-x-1/2 -translate-y-full rounded-full bg-black px-3 py-1 text-xs font-medium whitespace-nowrap text-white shadow-sm transition-[opacity,visibility] duration-150 ease-out motion-reduce:transition-none"
         :class="
-          route.name === 'carpeta' && destinoActivo !== undefined
+          permiteArrastre && destinoActivo !== undefined
             ? 'visible opacity-100'
             : 'invisible opacity-0'
         "
@@ -496,172 +369,122 @@ async function mandarItemPapelera(idItem: string, tipo: 'file' | 'folder') {
       </span>
     </Teleport>
 
-    <Table>
-      <TableCaption v-if="loadingItems || noData">
-        {{ loadingItems ? 'Cargando...' : 'Esta carpeta no tiene contenido.' }}
-      </TableCaption>
-
-      <TableHeader class="bg-neutral-100">
-        <TableRow>
-          <TableHead>
+    <ItemsTabla
+      :columnas="['Nombre', 'Propietario', 'Tamaño', 'Fecha Subida', 'Acciones']"
+      :cargando="loadingItems"
+      :vacio="noData"
+      mensaje-vacio="Esta carpeta no tiene contenido."
+      :todos-seleccionados="todosSeleccionados"
+      @seleccionar-todos="seleccionarTodos"
+    >
+      <TableRow
+        v-for="item in dataItems?.items"
+        :key="item.id"
+        @click="
+          item.tipo === 'folder'
+            ? handleNavigationDetallesCarpeta(item.id, item.nombre_original)
+            : null
+        "
+        :class="{
+          'hover:cursor-pointer': item.tipo === 'folder',
+          'bg-sky-100 hover:bg-sky-100 dark:bg-sky-950 dark:hover:bg-sky-950':
+            permiteArrastre && destinoActivo === item.id,
+        }"
+        @dragover="permiteArrastre && sobreCarpeta($event, item)"
+        @dragleave="permiteArrastre && salirDelDestino($event, item.id)"
+        @drop="permiteArrastre && soltarEnCarpeta($event, item)"
+      >
+        <TableCell class="cursor-default" @click.stop>
+          <div class="flex items-center gap-4">
+            <span
+              v-if="permiteArrastre && puedeArrastrar(item)"
+              class="group/arrastre relative inline-flex text-muted-foreground"
+              @click.stop
+            >
+              <span
+                class="inline-flex cursor-grab active:cursor-grabbing"
+                draggable="true"
+                @dragstart="iniciarArrastre($event, item)"
+                @dragend="terminarArrastre"
+              >
+                <GripVertical :size="18" />
+              </span>
+              <span
+                class="pointer-events-none absolute top-1/2 left-full z-10 ml-2 hidden -translate-y-1/2 rounded bg-popover px-2 py-1 text-xs whitespace-nowrap text-popover-foreground shadow-sm group-hover/arrastre:block"
+              >
+                Arrastra para mover
+              </span>
+            </span>
             <Checkbox
               class="border-neutral-400"
-              :model-value="todosSeleccionados"
-              @update:model-value="handleSelectAll"
-              v-if="dataItems && dataItems.total > 0"
+              :model-value="estaSeleccionado(item)"
+              @update:model-value="toggleSeleccion(item)"
             />
-          </TableHead>
-          <TableHead>Nombre</TableHead>
-          <TableHead>Propietario</TableHead>
-          <TableHead>Tamaño</TableHead>
-          <TableHead>Fecha Subida</TableHead>
-          <TableHead>Acciones</TableHead>
-        </TableRow>
-      </TableHeader>
 
-      <TableBody v-if="!noData">
-        <TableRow
-          v-for="item in dataItems?.items"
-          :key="item.id"
-          @click="
-            item.tipo === 'folder'
-              ? handleNavigationDetallesCarpeta(item.id, item.nombre_original)
-              : null
-          "
-          :class="{
-            'hover:cursor-pointer': item.tipo === 'folder',
-            'bg-sky-100 hover:bg-sky-100 dark:bg-sky-950 dark:hover:bg-sky-950':
-              route.name === 'carpeta' && destinoActivo === item.id,
-          }"
-          @dragover="route.name === 'carpeta' && sobreCarpeta($event, item)"
-          @dragleave="route.name === 'carpeta' && salirDelDestino($event, item.id)"
-          @drop="route.name === 'carpeta' && soltarEnCarpeta($event, item)"
-        >
-          <TableCell class="cursor-default" @click.stop>
-            <div class="flex items-center gap-4">
-              <span
-                v-if="route.name === 'carpeta' && puedeArrastrar(item)"
-                class="group/arrastre relative inline-flex text-muted-foreground"
-                @click.stop
+            <Star
+              @click.stop="toggleFavorite(item)"
+              :size="20"
+              :fill="favoriteState(item) ? 'black' : 'transparent'"
+            />
+          </div>
+        </TableCell>
+
+        <TableCell class="font-medium">
+          <ItemNombre :nombre="item.nombre_original" :tipo="item.tipo" />
+        </TableCell>
+
+        <TableCell class="font-medium">
+          {{ item.nombre_usuario }}
+        </TableCell>
+
+        <TableCell class="font-medium">
+          {{ item.tipo === 'file' ? formatearTamañoService(item.tamaño_bytes) : '-' }}
+        </TableCell>
+
+        <TableCell class="font-medium">
+          {{ formatDateService(item.fecha_creacion) }}
+        </TableCell>
+
+        <TableCell>
+          <ItemAcciones>
+            <DropdownMenuItem
+              class="hover:cursor-pointer"
+              @click="
+                item.tipo === 'folder'
+                  ? downloadFolderService(item.id, item.nombre_original)
+                  : downloadFileService(item.id, item.nombre_original)
+              "
+            >
+              <Download />
+              Descargar
+            </DropdownMenuItem>
+            <template v-if="esPropietario(item.id_usuario)">
+              <DropdownMenuItem
+                class="hover:cursor-pointer"
+                @click="
+                  item.tipo === 'folder'
+                    ? abrirCompartirCarpeta(item.id)
+                    : abrirCompartirArchivo(item.id)
+                "
               >
-                <span
-                  class="inline-flex cursor-grab active:cursor-grabbing"
-                  draggable="true"
-                  @dragstart="iniciarArrastre($event, item)"
-                  @dragend="terminarArrastre"
-                >
-                  <GripVertical :size="18" />
-                </span>
-                <span
-                  class="pointer-events-none absolute top-1/2 left-full z-10 ml-2 hidden -translate-y-1/2 rounded bg-popover px-2 py-1 text-xs whitespace-nowrap text-popover-foreground shadow-sm group-hover/arrastre:block"
-                >
-                  Arrastra para mover
-                </span>
-              </span>
-              <Checkbox
-                class="border-neutral-400"
-                :model-value="selectedStore.estaSeleccionado(item.id)"
-                @update:model-value="() => handleSelection(item.id, item.tipo)"
-              />
+                <Share2 />
+                Compartir
+              </DropdownMenuItem>
 
-              <Star
-                @click.stop="toggleFavorite(item)"
-                :size="20"
-                :fill="favoriteState(item) ? 'black' : 'transparent'"
-              />
-            </div>
-          </TableCell>
-
-          <TableCell class="font-medium">
-            <div class="flex items-center gap-2">
-              <Folder :size="20" v-if="item.tipo === 'folder'" />
-              <component :is="getIconExtension(item.nombre_original)" :size="20" v-else />
-              {{ item.nombre_original }}
-            </div>
-          </TableCell>
-          <TableCell class="font-medium">
-            {{ item.nombre_usuario }}
-          </TableCell>
-          <TableCell class="font-medium">
-            {{ item.tipo === 'file' ? formatearTamañoService(item.tamaño_bytes) : '-' }}
-          </TableCell>
-          <TableCell class="font-medium">
-            {{ formatDateService(item.fecha_creacion) }}
-          </TableCell>
-          <TableCell>
-            <DropdownMenu>
-              <DropdownMenuTrigger as-child>
-                <Button variant="outline" size="icon" class="hover:cursor-pointer" @click.stop>
-                  <Ellipsis />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent>
-                <DropdownMenuLabel>Acciones</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  class="hover:cursor-pointer"
-                  @click="
-                    item.tipo === 'folder'
-                      ? descargarCarpeta(item.id, item.nombre_original)
-                      : descargarArchivo(item.id, item.nombre_original)
-                  "
-                >
-                  <Download />
-                  Descargar
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  v-if="esPropietario(item.id_usuario)"
-                  class="hover:cursor-pointer"
-                  @click="
-                    item.tipo === 'folder'
-                      ? abrirCompartirCarpeta(item.id)
-                      : abrirCompartirArchivo(item.id)
-                  "
-                >
-                  <Share2 />
-                  Compartir
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  v-if="esPropietario(item.id_usuario)"
-                  class="hover:cursor-pointer"
-                  @click="mandarItemPapelera(item.id, item.tipo)"
-                >
-                  <Trash2 />
-                  Eliminar
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </TableCell>
-        </TableRow>
-      </TableBody>
-    </Table>
+              <DropdownMenuItem class="hover:cursor-pointer" @click="mandarItemPapelera(item)">
+                <Trash2 />
+                Eliminar
+              </DropdownMenuItem>
+            </template>
+          </ItemAcciones>
+        </TableCell>
+      </TableRow>
+    </ItemsTabla>
   </div>
 
-  <div class="flex flex-col gap-6 pt-10">
-    <Pagination
-      v-if="dataItems && dataItems.total > 0"
-      v-slot="{ page }"
-      :items-per-page="dataItems.limite"
-      :total="dataItems?.total"
-      v-model:page="pagina"
-    >
-      <PaginationContent v-slot="{ items }">
-        <PaginationPrevious class="hover:cursor-pointer" />
-        <PaginationFirst class="hover:cursor-pointer" />
-        <template v-for="(item, index) in items" :key="index">
-          <PaginationItem
-            v-if="item.type === 'page'"
-            :value="item.value"
-            :is-active="item.value === page"
-            class="hover:cursor-pointer"
-          >
-            {{ item.value }}
-          </PaginationItem>
-        </template>
-        <PaginationEllipsis :index="4" />
-        <PaginationLast class="hover:cursor-pointer" />
-        <PaginationNext class="hover:cursor-pointer" />
-      </PaginationContent>
-    </Pagination>
-  </div>
+  <ItemsPaginacion
+    v-model="pagina"
+    :total="dataItems?.total ?? 0"
+    :limite="dataItems?.limite ?? limite"
+  />
 </template>

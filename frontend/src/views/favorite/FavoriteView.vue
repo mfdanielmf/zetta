@@ -1,66 +1,41 @@
 <script setup lang="ts">
+import type { FavoriteFile, FavoriteFolder } from '@/api/types/types'
+import ItemAcciones from '@/components/items/ItemAcciones.vue'
+import ItemNombre from '@/components/items/ItemNombre.vue'
+import ItemsBuscador from '@/components/items/ItemsBuscador.vue'
+import ItemsPaginacion from '@/components/items/ItemsPaginacion.vue'
+import ItemsTabla from '@/components/items/ItemsTabla.vue'
+import DescargarSeleccionButton from '@/components/multiple/DescargarSeleccionButton.vue'
 import Button from '@/components/ui/button/Button.vue'
-import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import {
-  Pagination,
-  PaginationContent,
-  PaginationEllipsis,
-  PaginationItem,
-  PaginationNext,
-  PaginationPrevious,
-} from '@/components/ui/pagination'
-
-import { useInsertFiles, useMoveFileTrash } from '@/queries/useFilesQuery'
+import Checkbox from '@/components/ui/checkbox/Checkbox.vue'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
+import Spinner from '@/components/ui/spinner/Spinner.vue'
+import { TableCell, TableRow } from '@/components/ui/table'
+import { useListadoItems } from '@/composables/useListadoItems'
+import { useSeleccionItems } from '@/composables/useSeleccionItems'
+import { useGetFavoriteItems, useToggleFavoriteMultiple } from '@/queries/useFavoritesQuery'
+import { useMoveFileTrash } from '@/queries/useFilesQuery'
+import { useMoveFolderTrash } from '@/queries/useFoldersQuery'
+import { useMoveSelectedTrash, useShareMultiple } from '@/queries/useMultipleQuery'
+import { useShareFile } from '@/queries/useSharedFilesQuery'
+import { useShareFolder } from '@/queries/useSharedFoldersQuery'
 import {
   downloadFileService,
   formatDateService,
   formatearTamañoService,
 } from '@/services/file.services'
-import { Download, Ellipsis, Folder, SearchIcon, Share2, Star, Trash2 } from 'lucide-vue-next'
-import { computed, defineAsyncComponent, ref, watch } from 'vue'
-import { useCreateFolder, useMoveFolderTrash } from '@/queries/useFoldersQuery'
-import getIconExtension from '@/utils/iconMap'
-import { useRouter } from 'vue-router'
-import { useFolderStore } from '@/stores/folder.store'
-import { useShareFolder } from '@/queries/useSharedFoldersQuery'
-import { toast } from 'vue-sonner'
-import { useShareFile } from '@/queries/useSharedFilesQuery'
 import { downloadFolderService } from '@/services/folder.services'
-import PaginationFirst from '@/components/ui/pagination/PaginationFirst.vue'
-import PaginationLast from '@/components/ui/pagination/PaginationLast.vue'
-import config from '@/config/config'
-import Checkbox from '@/components/ui/checkbox/Checkbox.vue'
+import { useFolderStore } from '@/stores/folder.store'
 import { useSelectedStore } from '@/stores/selected.store'
-import { useMoveSelectedTrash, useShareMultiple } from '@/queries/useMultipleQuery'
-import Spinner from '@/components/ui/spinner/Spinner.vue'
-import { downloadMultipleService } from '@/services/multiple.services'
-import { useDownloadStore } from '@/stores/download.store'
-import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
-import { useDebounceFn } from '@vueuse/core'
-import type { FavoriteFile, FavoriteFolder } from '@/api/types/types'
-import { useGetFavoriteItems, useToggleFavoriteMultiple } from '@/queries/useFavoritesQuery'
 import esPropietario from '@/utils/esPropietario'
+import { elementoItem } from '@/utils/items'
+import { Download, Share2, Star, Trash2 } from 'lucide-vue-next'
+import { computed, defineAsyncComponent, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { toast } from 'vue-sonner'
 
-const ArchivoDialog = defineAsyncComponent(() => import('@/components/files/ArchivoDialog.vue'))
-const CrearCarpetaDialog = defineAsyncComponent(
-  () => import('@/components/folders/CrearCarpetaDialog.vue'),
-)
+type ItemFavorito = FavoriteFile | FavoriteFolder
+
 const CompartirCarpetaDialog = defineAsyncComponent(
   () => import('@/components/folders/CompartirCarpetaDialog.vue'),
 )
@@ -74,16 +49,18 @@ const CompartirMultipleDialog = defineAsyncComponent(
 const router = useRouter()
 const folderStore = useFolderStore()
 const selectedStore = useSelectedStore()
-const downloadStore = useDownloadStore()
 
-const mutacionInsertar = useInsertFiles()
+const { pagina, limite, busqueda, busquedaDebounced } = useListadoItems()
+const { data: dataItems, isLoading: loadingItems } = useGetFavoriteItems(
+  pagina,
+  limite,
+  busquedaDebounced,
+)
+const { todosSeleccionados, seleccionarTodos, estaSeleccionado, toggleSeleccion } =
+  useSeleccionItems(() => dataItems.value?.items)
+
 const { mutateAsync: mutateArchivoPapelera } = useMoveFileTrash()
 const { mutateAsync: mutateCarpetaPapelera } = useMoveFolderTrash()
-const {
-  mutateAsync: mutateCreate,
-  isSuccess: successCreate,
-  isPending: pendingCreate,
-} = useCreateFolder()
 const {
   mutateAsync: mutateCompartirCarpeta,
   isSuccess: successCompartirCarpeta,
@@ -106,64 +83,16 @@ const {
 } = useShareMultiple()
 const { toggleFavorite } = useToggleFavoriteMultiple()
 
-const pagina = ref<number>(1)
-const limite = config.LIMITE_FETCH
-const busqueda = ref<string>('')
-const busquedaDebounced = ref<string>('')
-const setBusquedaDebounced = useDebounceFn((value: string) => {
-  busquedaDebounced.value = value
-  pagina.value = 1
-}, 500)
+// Los favoritos se filtran de forma optimista, por eso se mira la página y no el total
+const noData = computed(() => !dataItems.value?.items.length)
 
-watch(busqueda, (nuevoValor: string) => {
-  setBusquedaDebounced(nuevoValor)
-  selectedStore.reset()
-})
-
-const { data: dataItems, isLoading: loadingItems } = useGetFavoriteItems(
-  pagina,
-  limite,
-  busquedaDebounced,
-)
-
-const noData = computed(() => {
-  if (!dataItems.value?.items.length) {
-    return true
-  }
-
-  return false
-})
-
-const todosSeleccionados = computed(() => {
-  return (
-    dataItems &&
-    dataItems.value?.items &&
-    dataItems.value.items.length > 0 &&
-    selectedStore.itemsSeleccionados.length === dataItems.value.items.length
-  )
-})
-
-const subirAbierto = ref<boolean>(false)
-const crearAbierto = ref<boolean>(false)
 const compartirCarpetaAbierto = ref<boolean>(false)
 const idCarpetaSeleccionada = ref<string | null>(null)
 const compartirArchivoAbierto = ref<boolean>(false)
 const idArchivoSeleccionado = ref<string | null>(null)
 const compartirMultipleAbierto = ref<boolean>(false)
 
-async function descargarArchivo(id: string, nombre: string) {
-  await downloadFileService(id, nombre)
-}
-
-async function crearCarpeta(nombre: string) {
-  try {
-    await mutateCreate(nombre)
-  } catch {}
-
-  if (successCreate.value) crearAbierto.value = false
-}
-
-async function mandarItemPapelera(item: FavoriteFile | FavoriteFolder) {
+async function mandarItemPapelera(item: ItemFavorito) {
   try {
     if (item.tipo === 'file') {
       await mutateArchivoPapelera(item.archivo.id)
@@ -173,7 +102,7 @@ async function mandarItemPapelera(item: FavoriteFile | FavoriteFolder) {
   } catch {}
 }
 
-function handleNavigationDetallesCarpeta(item: FavoriteFile | FavoriteFolder) {
+function handleNavigationDetallesCarpeta(item: ItemFavorito) {
   if (item.tipo === 'file') return
 
   folderStore.setCarpetaActiva(item.carpeta.id, item.carpeta.nombre_original)
@@ -196,11 +125,6 @@ async function compartirCarpeta(correo: string) {
   } catch {}
 }
 
-function abrirCompartirCarpeta(idCarpeta: string) {
-  compartirCarpetaAbierto.value = true
-  idCarpetaSeleccionada.value = idCarpeta
-}
-
 async function compartirArchivo(correo: string) {
   try {
     if (idArchivoSeleccionado.value) {
@@ -216,33 +140,22 @@ async function compartirArchivo(correo: string) {
   } catch {}
 }
 
-function abrirCompartirArchivo(idArchivo: string) {
-  compartirArchivoAbierto.value = true
-  idArchivoSeleccionado.value = idArchivo
-}
-
-function abrirCompartir(item: FavoriteFile | FavoriteFolder) {
+function abrirCompartir(item: ItemFavorito) {
   if (item.tipo === 'file') {
-    abrirCompartirArchivo(item.archivo.id)
+    idArchivoSeleccionado.value = item.archivo.id
+    compartirArchivoAbierto.value = true
   } else {
-    abrirCompartirCarpeta(item.carpeta.id)
+    idCarpetaSeleccionada.value = item.carpeta.id
+    compartirCarpetaAbierto.value = true
   }
 }
 
-async function descargarCarpeta(id: string, nombre: string) {
-  await downloadFolderService(id, nombre)
-}
-
-async function descargarElemento(item: FavoriteFile | FavoriteFolder) {
+async function descargarElemento(item: ItemFavorito) {
   if (item.tipo === 'file') {
-    await descargarArchivo(item.archivo.id, item.archivo.nombre_original)
+    await downloadFileService(item.archivo.id, item.archivo.nombre_original)
   } else {
-    await descargarCarpeta(item.carpeta.id, item.carpeta.nombre_original)
+    await downloadFolderService(item.carpeta.id, item.carpeta.nombre_original)
   }
-}
-
-function handleSelection(id: string, tipo: 'file' | 'folder') {
-  selectedStore.toggleSeleccionado(id, tipo)
 }
 
 async function mandarPapeleraSeleccion() {
@@ -255,23 +168,6 @@ async function mandarPapeleraSeleccion() {
       toast.error('Selecciona items')
     }
   } catch {}
-}
-
-function handleSelectAll(checked: boolean | 'indeterminate') {
-  if (checked && dataItems.value?.items) {
-    const items = dataItems.value.items
-
-    const arr = items?.map((i) => {
-      return {
-        id: i.tipo === 'file' ? i.archivo.id : i.carpeta.id,
-        tipo: (i.tipo === 'file' ? 'archivo' : 'carpeta') as 'archivo' | 'carpeta',
-      }
-    })
-
-    selectedStore.seleccionarTodos(arr)
-  } else {
-    selectedStore.reset()
-  }
 }
 
 async function compartirSeleccion(correo: string) {
@@ -293,51 +189,17 @@ async function compartirSeleccion(correo: string) {
     }
   } catch {}
 }
-
-async function descargarSeleccion() {
-  try {
-    if (selectedStore.hayItems) {
-      await downloadMultipleService(selectedStore.itemsSeleccionados)
-    } else {
-      toast.error('Selecciona items')
-    }
-  } catch {
-  } finally {
-    selectedStore.reset()
-  }
-}
 </script>
 
 <template>
   <div class="space-y-2">
     <div class="flex flex-col gap-4 flex-wrap justify-between sm:flex-row">
       <div class="flex gap-4 items-center">
-        <InputGroup>
-          <InputGroupInput placeholder="Buscar..." v-model="busqueda" id="busqueda" />
-          <InputGroupAddon>
-            <SearchIcon />
-          </InputGroupAddon>
-          <InputGroupAddon align="inline-end">
-            <Spinner v-if="loadingItems" />
-            <span v-else>
-              {{ dataItems?.total ?? 0 }}
-              {{ (dataItems?.total ?? 0) === 1 ? 'resultado' : 'resultados' }}</span
-            >
-          </InputGroupAddon>
-        </InputGroup>
+        <ItemsBuscador v-model="busqueda" :cargando="loadingItems" :total="dataItems?.total ?? 0" />
       </div>
 
       <div class="flex items-center gap-4" v-if="selectedStore.hayItems">
-        <Button
-          variant="outline"
-          class="cursor-pointer"
-          @click="descargarSeleccion"
-          :disabled="downloadStore.descargandoMultiple"
-        >
-          <Spinner v-if="downloadStore.descargandoMultiple" />
-          <Download v-else />
-          {{ downloadStore.descargandoMultiple ? 'Descargando...' : 'Descargar' }}
-        </Button>
+        <DescargarSeleccionButton />
 
         <Button variant="outline" class="cursor-pointer" @click="compartirMultipleAbierto = true">
           <Share2 />
@@ -356,18 +218,11 @@ async function descargarSeleccion() {
       </div>
     </div>
 
-    <ArchivoDialog v-model:open="subirAbierto" :subir="mutacionInsertar.mutateAsync" />
     <CompartirArchivoDialog
       v-model:open="compartirArchivoAbierto"
       :pending="pendingCompartirArchivo"
       :reset="compartirArchivoAbierto"
       @compartir-archivo="compartirArchivo"
-    />
-    <CrearCarpetaDialog
-      v-model:open="crearAbierto"
-      @crear-carpeta="crearCarpeta"
-      :pending="pendingCreate"
-      :reset="crearAbierto"
     />
     <CompartirCarpetaDialog
       v-model:open="compartirCarpetaAbierto"
@@ -382,147 +237,75 @@ async function descargarSeleccion() {
       @compartir-seleccionado="compartirSeleccion"
     />
 
-    <Table>
-      <TableCaption v-if="loadingItems || noData">
-        {{ loadingItems ? 'Cargando...' : 'Tus archivos y carpetas favoritos se mostrarán aquí.' }}
-      </TableCaption>
-
-      <TableHeader class="bg-neutral-100">
-        <TableRow>
-          <TableHead>
+    <ItemsTabla
+      :columnas="['Nombre', 'Propietario', 'Tamaño', 'Fecha Favorito', 'Acciones']"
+      :cargando="loadingItems"
+      :vacio="noData"
+      mensaje-vacio="Tus archivos y carpetas favoritos se mostrarán aquí."
+      :todos-seleccionados="todosSeleccionados"
+      @seleccionar-todos="seleccionarTodos"
+    >
+      <TableRow
+        v-for="item in dataItems?.items"
+        :key="item.id"
+        @click="handleNavigationDetallesCarpeta(item)"
+        :class="{ 'hover:cursor-pointer': item.tipo === 'folder' }"
+      >
+        <TableCell class="cursor-default" @click.stop>
+          <div class="flex items-center gap-4">
             <Checkbox
               class="border-neutral-400"
-              :model-value="todosSeleccionados"
-              @update:model-value="handleSelectAll"
-              v-if="dataItems && dataItems.total > 0"
+              :model-value="estaSeleccionado(item)"
+              @update:model-value="toggleSeleccion(item)"
             />
-          </TableHead>
-          <TableHead>Nombre</TableHead>
-          <TableHead>Propietario</TableHead>
-          <TableHead>Tamaño</TableHead>
-          <TableHead>Fecha Favorito</TableHead>
-          <TableHead>Acciones</TableHead>
-        </TableRow>
-      </TableHeader>
 
-      <TableBody v-if="!noData">
-        <TableRow
-          v-for="item in dataItems?.items"
-          :key="item.id"
-          @click="item.tipo === 'folder' ? handleNavigationDetallesCarpeta(item) : null"
-          :class="{ 'hover:cursor-pointer': item.tipo === 'folder' }"
-        >
-          <TableCell class="cursor-default" @click.stop>
-            <div class="flex items-center gap-4">
-              <Checkbox
-                class="border-neutral-400"
-                :model-value="
-                  selectedStore.estaSeleccionado(
-                    item.tipo === 'file' ? item.archivo.id : item.carpeta.id,
-                  )
-                "
-                @update:model-value="
-                  () =>
-                    handleSelection(
-                      item.tipo === 'file' ? item.archivo.id : item.carpeta.id,
-                      item.tipo,
-                    )
-                "
-              />
+            <Star @click.stop="toggleFavorite(item)" :size="20" fill="black" />
+          </div>
+        </TableCell>
 
-              <Star @click.stop="toggleFavorite(item)" :size="20" fill="black" />
-            </div>
-          </TableCell>
+        <TableCell class="font-medium">
+          <ItemNombre :nombre="elementoItem(item).nombre_original" :tipo="item.tipo" />
+        </TableCell>
 
-          <TableCell class="font-medium">
-            <div class="flex items-center gap-2">
-              <Folder :size="20" v-if="item.tipo === 'folder'" />
-              <component :is="getIconExtension(item.archivo.nombre_original)" :size="20" v-else />
-              {{
-                item.tipo === 'file' ? item.archivo.nombre_original : item.carpeta.nombre_original
-              }}
-            </div>
-          </TableCell>
-          <TableCell class="font-medium">
-            {{ item.tipo === 'file' ? item.archivo.nombre_usuario : item.carpeta.nombre_usuario }}
-          </TableCell>
-          <TableCell class="font-medium">
-            {{ item.tipo === 'file' ? formatearTamañoService(item.archivo.tamaño_bytes) : '-' }}
-          </TableCell>
-          <TableCell class="font-medium">
-            {{ item.fecha_favorito ? formatDateService(item.fecha_favorito) : '-' }}
-          </TableCell>
-          <TableCell>
-            <DropdownMenu>
-              <DropdownMenuTrigger as-child>
-                <Button variant="outline" size="icon" class="hover:cursor-pointer" @click.stop>
-                  <Ellipsis />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent>
-                <DropdownMenuLabel>Acciones</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem class="hover:cursor-pointer" @click="descargarElemento(item)">
-                  <Download />
-                  Descargar
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  v-if="
-                    esPropietario(
-                      item.tipo === 'file' ? item.archivo.id_usuario : item.carpeta.id_usuario,
-                    )
-                  "
-                  class="hover:cursor-pointer"
-                  @click="abrirCompartir(item)"
-                >
-                  <Share2 />
-                  Compartir
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  v-if="
-                    esPropietario(
-                      item.tipo === 'file' ? item.archivo.id_usuario : item.carpeta.id_usuario,
-                    )
-                  "
-                  class="hover:cursor-pointer"
-                  @click="mandarItemPapelera(item)"
-                >
-                  <Trash2 />
-                  Eliminar
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </TableCell>
-        </TableRow>
-      </TableBody>
-    </Table>
+        <TableCell class="font-medium">
+          {{ elementoItem(item).nombre_usuario }}
+        </TableCell>
+
+        <TableCell class="font-medium">
+          {{ item.tipo === 'file' ? formatearTamañoService(item.archivo.tamaño_bytes) : '-' }}
+        </TableCell>
+
+        <TableCell class="font-medium">
+          {{ item.fecha_favorito ? formatDateService(item.fecha_favorito) : '-' }}
+        </TableCell>
+
+        <TableCell>
+          <ItemAcciones>
+            <DropdownMenuItem class="hover:cursor-pointer" @click="descargarElemento(item)">
+              <Download />
+              Descargar
+            </DropdownMenuItem>
+
+            <template v-if="esPropietario(elementoItem(item).id_usuario)">
+              <DropdownMenuItem class="hover:cursor-pointer" @click="abrirCompartir(item)">
+                <Share2 />
+                Compartir
+              </DropdownMenuItem>
+
+              <DropdownMenuItem class="hover:cursor-pointer" @click="mandarItemPapelera(item)">
+                <Trash2 />
+                Eliminar
+              </DropdownMenuItem>
+            </template>
+          </ItemAcciones>
+        </TableCell>
+      </TableRow>
+    </ItemsTabla>
   </div>
 
-  <div class="flex flex-col gap-6 pt-10">
-    <Pagination
-      v-if="dataItems && dataItems.total > 0"
-      v-slot="{ page }"
-      :items-per-page="dataItems.limite"
-      :total="dataItems?.total"
-      v-model:page="pagina"
-    >
-      <PaginationContent v-slot="{ items }">
-        <PaginationPrevious class="hover:cursor-pointer" />
-        <PaginationFirst class="hover:cursor-pointer" />
-        <template v-for="(item, index) in items" :key="index">
-          <PaginationItem
-            v-if="item.type === 'page'"
-            :value="item.value"
-            :is-active="item.value === page"
-            class="hover:cursor-pointer"
-          >
-            {{ item.value }}
-          </PaginationItem>
-        </template>
-        <PaginationEllipsis :index="4" />
-        <PaginationLast class="hover:cursor-pointer" />
-        <PaginationNext class="hover:cursor-pointer" />
-      </PaginationContent>
-    </Pagination>
-  </div>
+  <ItemsPaginacion
+    v-model="pagina"
+    :total="dataItems?.total ?? 0"
+    :limite="dataItems?.limite ?? limite"
+  />
 </template>
