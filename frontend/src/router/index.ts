@@ -1,8 +1,9 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth.store'
 import { toast } from 'vue-sonner'
-import { useQueryClient } from '@tanstack/vue-query'
-import { obtenerArchivosCarpetaService } from '@/services/folder.services'
+import queryClient from '@/queries/queryClient'
+import itemsApi from '@/api/items/items.api'
+import config from '@/config/config'
 import { useFolderStore } from '@/stores/folder.store'
 import { useUploadStore } from '@/stores/upload.store'
 import { useDownloadStore } from '@/stores/download.store'
@@ -175,7 +176,6 @@ router.beforeEach(async (to) => {
   const authStore = useAuthStore()
   const uploadStore = useUploadStore()
   const downloadStore = useDownloadStore()
-  const queryClient = useQueryClient()
   const selectedStore = useSelectedStore()
 
   selectedStore.reset()
@@ -196,12 +196,20 @@ router.beforeEach(async (to) => {
   }
 
   if (to.name === 'carpeta') {
-    const idCarpeta = to.params.id
+    const idCarpeta = to.params.id as string
 
     try {
-      await queryClient.fetchQuery({
-        queryKey: ['archivosCarpeta', authStore.usuario?.id, idCarpeta],
-        queryFn: () => obtenerArchivosCarpetaService(idCarpeta as string),
+      await queryClient.query({
+        queryKey: ['itemsCarpeta', authStore.usuario?.id, idCarpeta, 1, ''],
+        queryFn: async () => {
+          const req = await itemsApi.obtenerItemsCarpeta(idCarpeta, {
+            pagina: 1,
+            limite: config.LIMITE_FETCH,
+            busqueda: '',
+          })
+
+          return req.data
+        },
         retry: false,
       })
     } catch {
