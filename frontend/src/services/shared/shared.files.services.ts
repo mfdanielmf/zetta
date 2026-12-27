@@ -10,10 +10,13 @@ export async function getSharedFilesByMeService() {
     return req.data
   } catch (e: unknown) {
     if (axios.isAxiosError(e)) {
-      toast.error(e.response?.data?.detail || 'Error al obtener los archivos compartidos')
+      toast.error(e.response?.data?.detail || 'Error al obtener los archivos compartidos', {
+        id: 'error-shared-files',
+      })
     } else {
-      toast.error('Error al obtener los archivos compartidos')
+      toast.error('Error al obtener los archivos compartidos', { id: 'error-shared-files' })
     }
+    throw e
   }
 }
 
@@ -30,9 +33,12 @@ export async function getReceivedFilesService() {
     return req.data
   } catch (e: unknown) {
     if (axios.isAxiosError(e)) {
-      toast.error(e.response?.data?.detail || 'Error al obtener los archivos recibidos')
+      toast.error(e.response?.data?.detail || 'Error al obtener los archivos recibidos', {
+        id: 'error-received-files',
+      })
     } else {
-      toast.error('Error al obtener los archivos recibidos')
+      toast.error('Error al obtener los archivos recibidos', { id: 'error-received-files' })
     }
+    throw e
   }
 }

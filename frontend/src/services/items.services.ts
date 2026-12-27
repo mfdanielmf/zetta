@@ -9,10 +9,13 @@ export async function getItemsService(pagina: number, limite: number, busqueda: 
     return req.data
   } catch (e: unknown) {
     if (axios.isAxiosError(e)) {
-      toast.error(e.response?.data?.detail || 'Error al obtener los archivos y carpetas')
+      toast.error(e.response?.data?.detail || 'Error al obtener los archivos y carpetas', {
+        id: 'error-items',
+      })
     } else {
-      toast.error('Error al obtener los archivos y carpetas')
+      toast.error('Error al obtener los archivos y carpetas', { id: 'error-items' })
     }
+    throw e
   }
 }
 
@@ -28,10 +31,13 @@ export async function getItemsFolderService(
     return req.data
   } catch (e: unknown) {
     if (axios.isAxiosError(e)) {
-      toast.error(e.response?.data?.detail || 'Error al obtener los detalles de la carpeta')
+      toast.error(e.response?.data?.detail || 'Error al obtener los detalles de la carpeta', {
+        id: 'error-items-folder',
+      })
     } else {
-      toast.error('Error al obtener los detalles de la carpeta')
+      toast.error('Error al obtener los detalles de la carpeta', { id: 'error-items-folder' })
     }
+    throw e
   }
 }
 
@@ -42,10 +48,13 @@ export async function getItemsTrashService(pagina: number, limite: number, busqu
     return req.data
   } catch (e: unknown) {
     if (axios.isAxiosError(e)) {
-      toast.error(e.response?.data?.detail || 'Error al obtener los detalles de la papelera')
+      toast.error(e.response?.data?.detail || 'Error al obtener los detalles de la papelera', {
+        id: 'error-items-trash',
+      })
     } else {
-      toast.error('Error al obtener los detalles de la papelera')
+      toast.error('Error al obtener los detalles de la papelera', { id: 'error-items-trash' })
     }
+    throw e
   }
 }
 
@@ -61,10 +70,13 @@ export async function getItemsFolderTrashService(
     return req.data
   } catch (e: unknown) {
     if (axios.isAxiosError(e)) {
-      toast.error(e.response?.data?.detail || 'Error al obtener los detalles de la carpeta')
+      toast.error(e.response?.data?.detail || 'Error al obtener los detalles de la carpeta', {
+        id: 'error-items-folder-trash',
+      })
     } else {
-      toast.error('Error al obtener los detalles de la carpeta')
+      toast.error('Error al obtener los detalles de la carpeta', { id: 'error-items-folder-trash' })
     }
+    throw e
   }
 }
 
@@ -75,10 +87,18 @@ export async function getReceivedItemsService(pagina: number, limite: number, bu
     return req.data
   } catch (e: unknown) {
     if (axios.isAxiosError(e)) {
-      toast.error(e.response?.data?.detail || 'Error al obtener los archivos y carpetas recibidos')
+      toast.error(
+        e.response?.data?.detail || 'Error al obtener los archivos y carpetas recibidos',
+        {
+          id: 'error-items-received',
+        },
+      )
     } else {
-      toast.error('Error al obtener los archivos y carpetas recibidos')
+      toast.error('Error al obtener los archivos y carpetas recibidos', {
+        id: 'error-items-received',
+      })
     }
+    throw e
   }
 }
 
@@ -91,9 +111,13 @@ export async function getSentItemsService(pagina: number, limite: number, busque
     if (axios.isAxiosError(e)) {
       toast.error(
         e.response?.data?.detail || 'Error al obtener los archivos y carpetas compartidos',
+        { id: 'error-items-sent' },
       )
     } else {
-      toast.error('Error al obtener los archivos y carpetas compartidos')
+      toast.error('Error al obtener los archivos y carpetas compartidos', {
+        id: 'error-items-sent',
+      })
     }
+    throw e
   }
 }
