@@ -11,16 +11,16 @@ const URL = '/api/v2/multiple/items'
 
 export default {
   mandarPapeleraSeleccion(data: ItemMultipleRequest) {
-    return api().delete<MultipleItemResponse>(URL, { data })
+    return api.delete<MultipleItemResponse>(URL, { data })
   },
   compartirSeleccion(data: ShareMultipleItemsRequest) {
-    return api().post<ShareMultipleItemsResponse>(URL + '/sent', data)
+    return api.post<ShareMultipleItemsResponse>(URL + '/sent', data)
   },
   eliminarDefinitivoSeleccion(data: ItemMultipleRequest) {
-    return api().delete<MultipleItemResponse>(URL + '/trash', { data })
+    return api.delete<MultipleItemResponse>(URL + '/trash', { data })
   },
   restaurarSeleccion(data: ItemMultipleRequest) {
-    return api().put(URL + '/restaurar', data)
+    return api.put(URL + '/restaurar', data)
   },
   async descargarSeleccion(data: ItemMultipleRequest) {
     const downloadStore = useDownloadStore()
@@ -28,7 +28,7 @@ export default {
     downloadStore.estado = 'preparando'
 
     try {
-      const res = await api().post(URL, data, {
+      const res = await api.post(URL, data, {
         responseType: 'blob',
         onDownloadProgress: ({ loaded, total }) => {
           if (downloadStore.estado !== 'descargando') {
@@ -49,9 +49,9 @@ export default {
     }
   },
   cancelarCompartidoMultiple(data: ItemMultipleRequest) {
-    return api().delete<MultipleItemResponse>(URL + '/shared/sent', { data })
+    return api.delete<MultipleItemResponse>(URL + '/shared/sent', { data })
   },
   toggleFavoritoMultiple(data: ItemMultipleRequest) {
-    return api().put<MultipleItemResponse>(URL + '/favorite', data)
+    return api.put<MultipleItemResponse>(URL + '/favorite', data)
   },
 }

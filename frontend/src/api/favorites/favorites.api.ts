@@ -6,6 +6,6 @@ const URL = '/api/v2/items/favorite'
 
 export default {
   obtenerFavoritos(params: Params) {
-    return api().get<GetFavoriteItemsResponse>(URL, { params })
+    return api.get<GetFavoriteItemsResponse>(URL, { params })
   },
 }
