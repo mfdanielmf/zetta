@@ -1,21 +1,14 @@
-import type {
-  GetFavoriteItemsResponse,
-  GetItemsResponse,
-  GetReceivedItemsResponse,
-  ItemMultipleRequest,
-} from '@/api/types/types'
+import type { ItemMultipleRequest } from '@/api/types/types'
 import { obtenerFavoritosService } from '@/services/favorite.services'
 import { toggleFavoriteMultipleService } from '@/services/multiple.services'
 import { useAuthStore } from '@/stores/auth.store'
+import { referenciaItem, type ItemListado } from '@/utils/items'
 import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/vue-query'
 import axios from 'axios'
 import { computed, type Ref } from 'vue'
 import { toast } from 'vue-sonner'
 
-type FavoriteItem =
-  | GetItemsResponse['items'][number]
-  | GetReceivedItemsResponse['items'][number]
-  | GetFavoriteItemsResponse['items'][number]
+type FavoriteItem = ItemListado
 
 type FavoriteChange = ItemMultipleRequest[number] & { userId: string; favorito: boolean }
 
@@ -43,14 +36,6 @@ export function useGetFavoriteItems(
   return { ...query, data }
 }
 
-function itemReference(item: FavoriteItem): ItemMultipleRequest[number] {
-  if (item.tipo === 'file') {
-    return { id: 'archivo' in item ? item.archivo.id : item.id, tipo: 'archivo' }
-  }
-
-  return { id: 'carpeta' in item ? item.carpeta.id : item.id, tipo: 'carpeta' }
-}
-
 function usePendingFavoriteChange() {
   const authStore = useAuthStore()
   const pending = useMutationState({
@@ -59,7 +44,7 @@ function usePendingFavoriteChange() {
   })
 
   return (item: FavoriteItem) => {
-    const { id, tipo } = itemReference(item)
+    const { id, tipo } = referenciaItem(item)
 
     return pending.value.find(
       (change) =>
@@ -118,7 +103,7 @@ export function useToggleFavoriteMultiple() {
     const userId = authStore.usuario?.id
     if (!userId || isFavoritePending(item)) return
 
-    mutate({ ...itemReference(item), userId, favorito: !favoriteState(item) })
+    mutate({ ...referenciaItem(item), userId, favorito: !favoriteState(item) })
   }
 
   return { toggleFavorite, favoriteState }
