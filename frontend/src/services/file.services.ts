@@ -25,16 +25,21 @@ export async function insertarFilesService(data: FormData) {
   return req.data
 }
 
-function guardarDescarga(blob: Blob, nombre: string) {
-  const url = URL.createObjectURL(blob)
+function descargarDesdeUrl(url: string, nombre: string) {
   const link = document.createElement('a')
 
   link.href = url
   link.download = nombre
+  link.rel = 'noopener noreferrer'
   document.body.appendChild(link)
   link.click()
   link.remove()
+}
 
+function guardarDescarga(blob: Blob, nombre: string) {
+  const url = URL.createObjectURL(blob)
+
+  descargarDesdeUrl(url, nombre)
   URL.revokeObjectURL(url)
 }
 
@@ -48,19 +53,18 @@ export async function downloadFileService(id: string, nombre: string) {
     const esArchivo = disposition?.toLowerCase().startsWith('attachment')
 
     // Si nos devuelve un archivo el back (usa guardado local) lo descargamos directamente
-    // si no, tenemos que hacer la peticion a la url a s3 con la url presigned del json
+    // si no, descargamos de forma nativa con la url presigned de S3 sin cargar el archivo en RAM
     if (esArchivo) {
       guardarDescarga(req.data, nombre)
+      downloadStore.porcentaje = 100
+      downloadStore.estado = 'completado'
     } else {
       const texto = await req.data.text()
-      const dataJson: DescargarArchivoResponse = await JSON.parse(texto)
+      const dataJson: DescargarArchivoResponse = JSON.parse(texto)
 
-      const descarga = await filesApi.descargarDesdeS3(dataJson.url)
-      guardarDescarga(descarga.data, dataJson.nombre_original)
+      descargarDesdeUrl(dataJson.url, dataJson.nombre_original)
+      downloadStore.estado = 'iniciada'
     }
-
-    downloadStore.porcentaje = 100
-    downloadStore.estado = 'completado'
   } catch {
     downloadStore.estado = 'error'
     toast.error('Ha ocurrido un error al descargar los archivos')
