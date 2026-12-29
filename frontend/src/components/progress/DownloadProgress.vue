@@ -24,7 +24,11 @@ function cerrar() {
         aria-label="Submit"
         variant="outline"
         @click="cerrar"
-        v-if="downloadStore.estado === 'completado' || downloadStore.estado === 'error'"
+        v-if="
+          downloadStore.estado === 'completado' ||
+          downloadStore.estado === 'iniciada' ||
+          downloadStore.estado === 'error'
+        "
       >
         <X />
       </Button>
@@ -41,6 +45,11 @@ function cerrar() {
         Descargando...
       </span>
 
+      <span v-else-if="downloadStore.estado === 'iniciada'" class="flex items-center gap-1">
+        <Check :size="18" />
+        Descarga iniciada
+      </span>
+
       <span v-else-if="downloadStore.estado === 'completado'" class="flex items-center gap-1">
         <Check :size="18" />
         Completado
@@ -54,7 +63,7 @@ function cerrar() {
 
     <div
       class="w-full h-2 bg-gray-200 rounded-full overflow-hidden"
-      v-if="downloadStore.estado !== 'error'"
+      v-if="downloadStore.estado !== 'error' && downloadStore.estado !== 'iniciada'"
     >
       <div
         class="h-full bg-green-500 transition-all duration-200"
@@ -62,7 +71,10 @@ function cerrar() {
       />
     </div>
 
-    <p class="text-xs text-right mt-2" v-if="downloadStore.estado !== 'error'">
+    <p
+      class="text-xs text-right mt-2"
+      v-if="downloadStore.estado !== 'error' && downloadStore.estado !== 'iniciada'"
+    >
       {{ downloadStore.porcentaje }}%
     </p>
   </div>

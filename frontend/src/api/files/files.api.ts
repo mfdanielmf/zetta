@@ -1,4 +1,3 @@
-import axios from 'axios'
 import { useUploadStore } from '@/stores/upload.store'
 import api from '../axios.config'
 import type {
@@ -47,18 +46,6 @@ export default {
 
         if (!tipoContenido?.toLowerCase().startsWith('attachment')) return
 
-        downloadStore.estado = 'descargando'
-        downloadStore.setPorcentaje(loaded, total ?? 0)
-      },
-    })
-  },
-  descargarDesdeS3(url: string) {
-    const downloadStore = useDownloadStore()
-
-    // No usamos nuestro cliente custom para no enviar el token de sesion a s3 porque rechaza la conexión
-    return axios.get<Blob>(url, {
-      responseType: 'blob',
-      onDownloadProgress: ({ loaded, total }) => {
         downloadStore.estado = 'descargando'
         downloadStore.setPorcentaje(loaded, total ?? 0)
       },
